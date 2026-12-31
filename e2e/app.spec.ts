@@ -26,12 +26,14 @@ test("deep links work and unknown modes redirect home", async ({ page }) => {
 
 test("decode: a wrong answer shows the correction and does not auto-advance", async ({ page }) => {
   await page.goto("/train/decode");
+  const before = await page.locator(".answer").boundingBox();
   const target = await answerDecode(page, false);
   await expect(page.locator(".feedback")).toContainText(`It was ${target}`);
+  expect(await page.locator(".answer").boundingBox()).toEqual(before);
   await expect(page.locator("header")).toContainText("1/20");
   await expect(page.locator("header")).toContainText("0%");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.locator(".feedback")).toHaveCount(0);
+  await expect(page.locator(".status")).toBeEmpty();
 });
 
 test("decode: 20 correct answers unlock a new character, and progress persists", async ({ page }) => {
@@ -40,8 +42,9 @@ test("decode: 20 correct answers unlock a new character, and progress persists",
   await expect(key(page, "R")).toHaveCount(0);
   for (let i = 0; i < 20; i++) {
     await answerDecode(page);
-    await expect(page.locator(".feedback")).toContainText(i < 19 ? "Correct" : "Level up! New character: R");
-    await expect(page.locator(".feedback")).toHaveCount(0);
+    if (i < 19) await expect(page.locator("header")).toContainText(`${i + 1}/20`);
+    else await expect(page.locator(".feedback")).toContainText("Level up! New character: R");
+    await expect(page.locator(".status")).toBeEmpty();
   }
   await expect(page.locator("header")).toContainText("Level 2/");
   await expect(key(page, "R")).toBeVisible();
@@ -62,7 +65,7 @@ test("encode: tapping the right code is accepted, a wrong one is corrected", asy
   const letter = (await page.locator(".letters").textContent())!;
   await send(MORSE[letter]);
   await expect(page.locator(".feedback")).toContainText("Correct");
-  await expect(page.locator(".feedback")).toHaveCount(0);
+  await expect(page.locator(".status")).toBeEmpty();
 
   const next = (await page.locator(".letters").textContent())!;
   await send(MORSE[next] + ".");
@@ -95,7 +98,7 @@ test("listen: the audio played is valid Morse for the item, and speed adapts", a
     for (const c of text) await key(page, c).click();
     await expect(page.locator(".feedback")).toContainText("Correct");
     if (i === 9) await expect(page.locator(".feedback")).toContainText("Speed up to 11 WPM");
-    await expect(page.locator(".feedback")).toHaveCount(0);
+    await expect(page.locator(".status")).toBeEmpty();
   }
   await expect(page.locator("header")).toContainText("11 WPM");
 });
@@ -105,7 +108,7 @@ test("listen: replay plays the same item again", async ({ page }) => {
   await page.goto("/train/listen");
   await page.getByRole("button", { name: "Start" }).click();
   const first = await heard(page, 0);
-  await page.getByRole("button", { name: "Replay" }).click();
+  await page.getByRole("button", { name: "Listen" }).click();
   expect(await heard(page, 1)).toBe(first);
 });
 
@@ -121,4 +124,62 @@ test("progress page shows locked characters and can reset", async ({ page }) => 
   page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Reset progress" }).click();
   await expect(tab).toContainText("Level 1/");
+});
+
+test("keypad: square keys, with listen above backspace in the bottom-right corner", async ({ page }) => {
+  for (const level of [1, 5, 12, 39]) {
+    await page.evaluate(() => localStorage.clear()).catch(() => {});
+    await page.goto("/");
+    await page.evaluate((p) => localStorage.setItem("morse:v1", JSON.stringify(p)), { decode: mode(level) });
+    await page.goto("/train/decode");
+    const pad = (await page.locator(".keys").boundingBox())!;
+    const back = (await key(page, "Backspace").boundingBox())!;
+    const listen = (await key(page, "Listen").boundingBox())!;
+    expect(back.width).toBeCloseTo(back.height, 0);
+    expect(back.x + back.width).toBeCloseTo(pad.x + pad.width, 0);
+    expect(back.y + back.height).toBeCloseTo(pad.y + pad.height, 0);
+    expect(listen.x).toBeCloseTo(back.x, 0);
+    expect(listen.y + listen.height).toBeLessThan(back.y);
+    expect(back.y - listen.y - listen.height).toBeLessThan(12);
+    await expect(page.locator(".keys .key")).toHaveCount(level + 3);
+    // letters sit on the bottom rows, centred in the area left of the controls
+    const keys = await page.locator(".chars .key").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    const bottom = Math.max(...keys.map((k) => k.bottom));
+    expect(bottom).toBeCloseTo(pad.y + pad.height, 0);
+    const last = keys.filter((k) => Math.abs(k.bottom - bottom) < 1);
+    const area = (await page.locator(".chars").boundingBox())!;
+    const left = Math.min(...last.map((k) => k.left)) - area.x;
+    const right = area.x + area.width - Math.max(...last.map((k) => k.right));
+    expect(Math.abs(left - right)).toBeLessThan(1.5);
+    expect(keys[0].width).toBeCloseTo(back.width, 0);
+    // the first row stays at the bottom; later rows stack above it
+    expect(keys[0].bottom).toBeCloseTo(bottom, 0);
+    expect(keys.at(-1)!.top).toBeCloseTo(Math.min(...keys.map((k) => k.top)), 0);
+  }
+});
+
+test("decode: tapping listen plays the item, holding it toggles auto listen", async ({ page }) => {
+  await recordAudio(page);
+  await page.goto("/train/decode");
+  const listen = key(page, "Listen");
+  const item = () => page.locator(".pattern.large").getAttribute("aria-label");
+
+  await listen.click();
+  expect(await heard(page, 0)).toBe(await item());
+  await expect(listen).toHaveAttribute("aria-pressed", "false");
+
+  await listen.click({ delay: 700 });
+  await expect(listen).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".feedback")).toContainText("Auto listen on");
+  expect(await heard(page, 1)).toBe(await item());
+
+  await answerDecode(page);
+  await expect(page.locator(".status")).toHaveText("✓ Correct");
+  await expect(page.locator(".status")).toBeEmpty();
+  expect(await heard(page, 2)).toBe(await item());
+
+  await page.reload();
+  await expect(listen).toHaveAttribute("aria-pressed", "true");
+  await listen.click({ delay: 700 });
+  await expect(listen).toHaveAttribute("aria-pressed", "false");
 });

@@ -27,20 +27,33 @@ h1{font-size:26px;margin:8px 0}h2{font-size:17px;margin:20px 0 8px}
 .trainer header .back{font-size:28px}
 .title{font-size:22px;line-height:1.2;display:block}
 .sub{font-size:16px;color:var(--muted)}
-.link.listen{font-size:20px;padding:12px 16px}
-.btn svg,.link svg{vertical-align:-.125em;margin-right:.3em}
+.btn svg{vertical-align:-.125em}
+.big svg{margin-right:.3em}
+.hidden{visibility:hidden}
 .bar{height:6px;background:var(--card);border-radius:3px;overflow:hidden}
 .bar div{height:100%;background:var(--muted);transition:width .3s}.bar .ok{background:var(--good)}
-.prompt{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:20px;border:2px solid transparent;padding:12px;text-align:center}
+.prompt{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;border-radius:20px;border:2px solid transparent;padding:8px;text-align:center}
 .prompt.right{border-color:var(--good)}.prompt.wrong{border-color:var(--bad)}
+.stimulus{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px}
+.ear{font-size:40px;color:var(--line)}
 .letters{font-size:72px;font-weight:800;letter-spacing:.1em}
-.answer{display:flex;gap:8px;min-height:44px;align-items:center;justify-content:center}
+.answer{display:flex;gap:8px;min-height:56px;align-items:center;justify-content:center}
 .slot{width:44px;height:52px;border-bottom:3px solid var(--line);font-size:30px;font-weight:700}
-.feedback{display:flex;flex-direction:column;gap:8px;align-items:center}
+.feedback{display:flex;flex-direction:column;gap:6px;align-items:center}
+.status{min-height:40px;display:flex;align-items:center;gap:12px}
+.notice{min-height:1.4em}
+.next{min-height:40px;padding:4px 20px}
+.feedback .pattern{gap:20px;row-gap:10px}.feedback .glyph{gap:6px}.feedback .dit,.feedback .dah{height:8px}.feedback .dit{width:8px}.feedback .dah{width:22px}
 .good{color:var(--good);font-weight:700}.bad{color:var(--bad)}.notice{color:var(--amber);font-weight:600}
 .keys{display:grid;gap:8px}
-.keys.pad{grid-template-columns:repeat(6,1fr)}.keys.pad .btn{padding:0;font-size:22px;font-weight:700;min-height:56px}
-.keys.pad .backspace{grid-column:-2}
+.keys.pad{--key:calc((100% - (var(--cols) - 1) * 8px) / var(--cols));display:flex;align-items:flex-end;max-width:440px;width:100%;margin:0 auto}
+.keys.pad .controls{display:flex;flex-direction:column;gap:8px;width:var(--key);flex:none}
+.keys.pad .chars{flex:1;display:flex;flex-wrap:wrap-reverse;justify-content:center;align-content:flex-start;gap:8px}
+.keys.pad .chars .btn{width:calc((100% - (var(--cols) - 2) * 8px) / (var(--cols) - 1) - .1px)}
+.keys.pad .btn{padding:0;aspect-ratio:1;min-height:0;font-size:22px;font-weight:700}
+.keys.pad.cols-7 .btn{font-size:19px;border-radius:12px}
+.keys .listen{color:var(--muted);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.keys .listen.auto{color:var(--amber);border-color:var(--amber)}
 .keys .new{border-color:var(--amber);color:var(--amber)}
 .keys.encode{grid-template-columns:1fr 1fr}.keys.encode .key{min-height:88px;font-size:22px;font-weight:700}
 .keys .wide{grid-column:1/-1}
@@ -54,3 +67,20 @@ h1{font-size:26px;margin:8px 0}h2{font-size:17px;margin:20px 0 8px}
 .cell .glyph{gap:6px}.cell .dit,.cell .dah{height:6px}.cell .dit{width:6px}.cell .dah{width:15px}
 .cell small{font-size:12px;color:var(--muted);margin-top:-6px}
 .cell.locked{background:none}.cell.locked b{color:var(--muted)}
+/* Short phones: tighten everything so the keypad never pushes the page into scrolling. */
+@media (max-height:700px){
+  .trainer{gap:8px}
+  .title{font-size:19px}.sub{font-size:14px}
+  .stimulus{min-height:0}.ear{display:none}
+  .letters{font-size:52px}
+  .large .dit,.large .dah{height:12px}.large .dit{width:12px}.large .dah{width:34px}
+  .large.pattern{gap:30px;row-gap:14px}.large .glyph{gap:9px}
+  .answer{min-height:46px}.slot{height:42px;width:38px;font-size:26px}
+  .prompt{gap:4px;padding:6px}.feedback{gap:2px}
+  .status{min-height:36px}.next{min-height:34px}
+  .keys.pad{gap:6px}.keys.pad .chars,.keys.pad .controls{gap:6px}
+  .keys.pad{--key:calc((100% - (var(--cols) - 1) * 6px) / var(--cols))}
+  .keys.pad .chars .btn{width:calc((100% - (var(--cols) - 2) * 6px) / (var(--cols) - 1) - .1px)}
+  .keys.pad.cols-7{--cols:8!important}
+  .keys.pad.cols-7 .btn{font-size:17px;border-radius:10px}
+}

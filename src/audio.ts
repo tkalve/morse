@@ -14,6 +14,9 @@ const FREQ = 600;
 /** Warm up audio inside a user gesture (required on iOS). */
 export const unlockAudio = () => void getCtx();
 
+/** Whether the browser will let us play without a further user gesture. */
+export const audioAllowed = () => navigator.userActivation?.hasBeenActive ?? true;
+
 export function stopAudio() {
   stopCurrent?.();
   stopCurrent = null;
