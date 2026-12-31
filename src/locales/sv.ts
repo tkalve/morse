@@ -22,6 +22,7 @@ export const sv: Translation = {
   unlockHint: "Nå 90 % över 20 uppgifter för att låsa upp nästa tecken",
   start: "Starta",
   tapCode: "knacka in koden nedan",
+  touchHint: "tryck här: kort för punkt, håll för streck",
   correct: "Rätt",
   itWas: "Det var",
   next: "Nästa",

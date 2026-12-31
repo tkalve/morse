@@ -69,24 +69,44 @@ test("decode: 20 correct answers unlock a new character, and progress persists",
   await expect(page.getByRole("link", { name: "Encode" })).toContainText("Level 1/");
 });
 
-test("encode: tapping the right code is accepted, a wrong one is corrected", async ({ page }) => {
+test("encode: a correct code is accepted after a pause, a wrong one waits for Check", async ({
+  page,
+}) => {
   await page.goto("/train/encode");
-  const send = async (pattern: string) => {
+  const tap = async (pattern: string) => {
     for (const s of pattern)
       await page.getByRole("button", { name: s === "." ? "dit" : "dah" }).click();
-    await page.getByRole("button", { name: "Check" }).click();
   };
-  const letter = (await page.getByTestId("stimulus").textContent())!;
-  await send(MORSE[letter]);
-  await expect(page.getByTestId("feedback")).toContainText("Correct");
-  await expect(page.getByTestId("status")).toBeEmpty();
+  const status = page.getByTestId("status");
 
-  const next = (await page.getByTestId("stimulus").textContent())!;
-  await send(MORSE[next] + ".");
-  await expect(page.getByTestId("feedback")).toContainText(`It was ${next}`);
+  // correct: accepted on its own once the pause has passed
+  const letter = (await page.getByTestId("stimulus").textContent())!;
+  await tap(MORSE[letter]);
+  await expect(status).toBeEmpty();
+  await expect(status).toContainText("Correct");
+  await expect(page.locator("header")).toContainText("1 / 20 · 100%");
+  await expect(status).toBeEmpty();
+
+  // correct: Check still works straight away
+  const second = (await page.getByTestId("stimulus").textContent())!;
+  await tap(MORSE[second]);
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(status).toContainText("Correct");
+  await expect(status).toBeEmpty();
+
+  // wrong: nothing happens after the pause, and Check shows the correction
+  const third = (await page.getByTestId("stimulus").textContent())!;
+  await tap(MORSE[third] + ".");
+  await page.waitForTimeout(1200);
+  await expect(status).toBeEmpty();
+  await expect(page.locator("header")).toContainText("2 / 20");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByTestId("feedback")).toContainText(`It was ${third}`);
 });
 
-test("encode: pausing ends a letter, and backspace can undo the break", async ({ page }) => {
+test("encode: pausing ends a letter, backspace can undo the break, and the full word is accepted", async ({
+  page,
+}) => {
   await seed(page, { encode: mode(10) });
   await page.goto("/train/encode");
   const letters = (await page.getByTestId("stimulus").textContent())!;
@@ -108,12 +128,90 @@ test("encode: pausing ends a letter, and backspace can undo the break", async ({
   await tap(MORSE[letters[0]].slice(-1));
   await expect(glyphs).toHaveCount(2);
 
+  // the last letter gets no break: the pause accepts the whole answer instead
   await tap(MORSE[letters[1]]);
-  // no break after the last letter
-  await page.waitForTimeout(1200);
-  await expect(glyphs).toHaveCount(2);
-  await page.getByRole("button", { name: "Check" }).click();
-  await expect(page.getByTestId("feedback")).toContainText("Correct");
+  await expect(page.getByTestId("status")).toContainText("Correct");
+  await expect(page.locator("header")).toContainText("1 / 20 · 100%");
+});
+
+test("encode: finished letters turn green or red, with the wrong code shown underneath", async ({
+  page,
+}) => {
+  await seed(page, { encode: mode(10) });
+  await page.goto("/train/encode");
+  const letters = (await page.getByTestId("stimulus").textContent())!;
+  const letter = page.getByTestId("letter");
+  const tap = async (pattern: string) => {
+    for (const s of pattern)
+      await page.getByRole("button", { name: s === "." ? "dit" : "dah" }).click();
+  };
+  const answerTop = async () => (await page.getByTestId("answer").boundingBox())!.y;
+  const top = await answerTop();
+
+  // right first letter: green once the pause has ended it, nothing underneath
+  await tap(MORSE[letters[0]]);
+  await expect(letter.nth(0)).not.toHaveAttribute("data-state");
+  await expect(letter.nth(0)).toHaveAttribute("data-state", "good");
+  await expect(letter.nth(1)).not.toHaveAttribute("data-state");
+  await expect(letter.nth(0).locator("[data-symbol]")).toHaveCount(0);
+
+  // wrong last letter: red with what was keyed underneath, and still open for correction
+  const wrong = MORSE[letters[1]] + "-";
+  await tap(wrong);
+  await expect(letter.nth(1)).toHaveAttribute("data-state", "bad");
+  const shown = await letter
+    .nth(1)
+    .locator("[data-symbol]")
+    .evaluateAll((els) => els.map((el) => (el.getAttribute("data-symbol") === "dit" ? "." : "-")));
+  expect(shown.join("")).toBe(wrong);
+  await expect(page.locator("header")).toHaveText("Encode0 / 20");
+  // marking letters does not move anything
+  expect(await answerTop()).toBe(top);
+
+  // removing the extra symbol reopens the letter, and the pause then accepts the answer
+  await key(page, "Backspace").click();
+  await expect(letter.nth(1)).not.toHaveAttribute("data-state");
+  await expect(page.getByTestId("status")).toContainText("Correct");
+  await expect(letter.nth(1)).toHaveAttribute("data-state", "good");
+});
+
+test("encode: touching the prompt keys a dit, holding it keys a dah, swiping does nothing", async ({
+  page,
+}) => {
+  await page.goto("/train/encode");
+  const prompt = page.getByTestId("prompt");
+  const symbols = page.getByTestId("answer").locator("[data-symbol]");
+  const touch = async (holdMs: number, moveBy = 0) => {
+    const at = (clientX: number) => [{ identifier: 1, clientX, clientY: 300 }];
+    await prompt.dispatchEvent("touchstart", {
+      touches: at(150),
+      changedTouches: at(150),
+      targetTouches: at(150),
+    });
+    if (moveBy)
+      await prompt.dispatchEvent("touchmove", {
+        touches: at(150 + moveBy),
+        changedTouches: at(150 + moveBy),
+        targetTouches: at(150 + moveBy),
+      });
+    await page.waitForTimeout(holdMs);
+    await prompt.dispatchEvent("touchend", {
+      touches: [],
+      changedTouches: at(150 + moveBy),
+      targetTouches: [],
+    });
+  };
+
+  await touch(20, 60);
+  await expect(symbols).toHaveCount(0);
+
+  const letter = (await page.getByTestId("stimulus").textContent())!;
+  for (const s of MORSE[letter]) await touch(s === "." ? 20 : 320);
+  const keyed = await symbols.evaluateAll((els) =>
+    els.map((el) => (el.getAttribute("data-symbol") === "dit" ? "." : "-")),
+  );
+  expect(keyed.join("")).toBe(MORSE[letter]);
+  await expect(page.getByTestId("status")).toContainText("Correct");
 });
 
 test("encode: backspace sits exactly where it does on the decode keypad", async ({ page }) => {

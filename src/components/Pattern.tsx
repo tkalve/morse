@@ -56,10 +56,18 @@ export function Pattern({ text, size, playing = null }: Props) {
  * The cursor marks where the next symbol goes, so a letter break is visible
  * before anything has been entered for the new letter.
  */
-export function RawPattern({ entered, cursor = false }: { entered: string; cursor?: boolean }) {
+export function RawPattern({
+  entered,
+  size,
+  cursor = false,
+}: {
+  entered: string;
+  size?: Size;
+  cursor?: boolean;
+}) {
   const letters = entered.split("/");
   return (
-    <span className={styles.pattern}>
+    <span className={clsx(styles.pattern, size && styles[size])}>
       {letters.map((p, i) => (
         <span key={i} className={styles.glyph} data-glyph>
           {[...p].map((s, j) => (

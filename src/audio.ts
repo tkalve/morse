@@ -22,6 +22,31 @@ export function stopAudio() {
   stopCurrent = null;
 }
 
+/** Sound the key tone until the returned function is called. */
+export function startTone() {
+  stopAudio();
+  const c = getCtx();
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.frequency.value = FREQ;
+  gain.gain.setValueAtTime(0, c.currentTime);
+  gain.gain.linearRampToValueAtTime(0.5, c.currentTime + 0.004);
+  osc.connect(gain).connect(c.destination);
+  osc.start();
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (stopCurrent === stop) stopCurrent = null;
+    gain.gain.cancelScheduledValues(c.currentTime);
+    gain.gain.setValueAtTime(gain.gain.value, c.currentTime);
+    gain.gain.linearRampToValueAtTime(0, c.currentTime + 0.004);
+    osc.stop(c.currentTime + 0.02);
+  };
+  stopCurrent = stop;
+  return stop;
+}
+
 /**
  * Play text as Morse with Farnsworth timing: characters are sent at
  * `charWpm`, gaps are stretched so the overall speed equals `wpm`.

@@ -22,6 +22,7 @@ export const nb: Translation = {
   unlockHint: "Nå 90 % over 20 oppgaver for å låse opp neste tegn",
   start: "Start",
   tapCode: "tast koden nedenfor",
+  touchHint: "trykk her: kort for prikk, hold for strek",
   correct: "Riktig",
   itWas: "Det var",
   next: "Neste",

@@ -20,6 +20,7 @@ export const en = {
   unlockHint: "Reach 90% over 20 items to unlock the next character",
   start: "Start",
   tapCode: "tap the code below",
+  touchHint: "tap here: short for dit, hold for dah",
   correct: "Correct",
   itWas: "It was",
   next: "Next",

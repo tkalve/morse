@@ -20,7 +20,7 @@
   display: inline-block;
   height: var(--dot);
   border-radius: calc(var(--dot) / 2);
-  background: var(--amber);
+  background: var(--symbol-color, var(--amber));
   transition:
     background-color 0.08s,
     box-shadow 0.08s;

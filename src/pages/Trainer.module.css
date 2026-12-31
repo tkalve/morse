@@ -77,9 +77,51 @@
 }
 
 .letters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 24px;
   font-size: 72px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+
+/* A target letter, with what was keyed for it underneath when that was wrong. */
+.letter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 1.1em;
+  transition: color 0.15s;
+}
+
+.letter[data-state="good"] {
+  color: var(--good);
+}
+
+.letter[data-state="bad"] {
+  color: var(--bad);
+}
+
+.keyed {
+  --symbol-color: var(--bad);
+  display: flex;
+  justify-content: center;
+  height: 12px;
+  white-space: nowrap;
+}
+
+/* Touch keying surface: no scrolling, selecting or long-press menus while tapping out code. */
+.keyer {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: background-color 0.05s;
+}
+
+.keying {
+  background: var(--card);
 }
 
 .answer {

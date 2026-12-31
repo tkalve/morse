@@ -8,7 +8,7 @@ import { MORSE, fromPattern, pretty } from "../morse";
 import { Button } from "../components/Button";
 import { Page } from "../components/Page";
 import { Pattern, RawPattern } from "../components/Pattern";
-import { audioAllowed, playMorse, stopAudio, unlockAudio } from "../audio";
+import { audioAllowed, playMorse, startTone, stopAudio, unlockAudio } from "../audio";
 import {
   WINDOW,
   accuracy,
@@ -27,8 +27,21 @@ import Header from "../components/Header";
 
 const AUTO_KEY = "morse:auto";
 const LONG_PRESS_MS = 500;
-// Letters → Morse: a pause this long after a dit or dah ends the letter.
+// Letters → Morse: a pause this long after a dit or dah ends the letter, or
+// accepts the answer when everything entered so far is correct.
 const LETTER_PAUSE_MS = 800;
+// Touch keying: a touch held at least this long is a dah, a shorter one a dit.
+const DAH_MS = 200;
+// A touch that travels further than this is a swipe, not a tap.
+const TAP_SLOP_PX = 12;
+
+interface Keying {
+  id: number;
+  x: number;
+  y: number;
+  at: number;
+  stopTone: () => void;
+}
 
 interface Result {
   correct: boolean;
@@ -44,7 +57,9 @@ export function Trainer({ mode }: { mode: Mode }) {
       pickItem(getState(mode), mode, { lang, words: getWords(lang), previous }),
     [mode, lang],
   );
-  const [item, setItem] = useState(() => pick());
+  // A new object every round, so that drawing the same item twice in a row still counts as new.
+  const [round, setRound] = useState(() => ({ item: pick() }));
+  const item = round.item;
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [started, setStarted] = useState(mode !== "listen");
@@ -63,12 +78,17 @@ export function Trainer({ mode }: { mode: Mode }) {
   const timer = useRef<number>(undefined);
   // set when backspace removed a letter break, so the pause does not put it straight back
   const holdBreak = useRef(false);
+  // the answer as it was when a pause after the last letter passed without it being correct
+  const [settled, setSettled] = useState<string | null>(null);
+  const keying = useRef<Keying | null>(null);
+  const [isKeying, setIsKeying] = useState(false);
+  const [touchDevice] = useState(() => matchMedia("(pointer: coarse)").matches);
   const chars = activeChars(state.level, lang);
 
   const next = useCallback(() => {
     window.clearTimeout(timer.current);
     stopAudio();
-    setItem((prev) => pick(prev));
+    setRound((prev) => ({ item: pick(prev.item) }));
     setAnswer("");
     setResult(null);
     setNotice("");
@@ -98,8 +118,8 @@ export function Trainer({ mode }: { mode: Mode }) {
       void playMorse(text, mode === "listen" ? wpm : 12, setPlaying);
   });
   useEffect(() => {
-    if (started) autoPlay(item);
-  }, [item, started]);
+    if (started) autoPlay(round.item);
+  }, [round, started]);
 
   const listenKey = {
     onPointerDown: () => {
@@ -142,13 +162,13 @@ export function Trainer({ mode }: { mode: Mode }) {
     if (r.correct) timer.current = window.setTimeout(next, r.leveledUp || r.wpmChange ? 1800 : 600);
   };
 
-  const press = (c: string) => {
+  const press = (c: string, sound = true) => {
     if (result) return;
     if (mode === "encode") {
       if (c === "/") setAnswer((a) => (a && !a.endsWith("/") ? a + "/" : a));
       else {
         holdBreak.current = false;
-        void playMorse(c === "." ? "E" : "T", 15);
+        if (sound) void playMorse(c === "." ? "E" : "T", 15);
         setAnswer((a) => a + c);
       }
       return;
@@ -163,14 +183,74 @@ export function Trainer({ mode }: { mode: Mode }) {
     setAnswer((a) => a.slice(0, -1));
   };
 
-  // Letters → Morse: pausing ends the current letter while more letters are expected.
+  const check = () => answer && submit(fromPattern(answer, lang));
+
+  // Letters → Morse: pausing accepts a complete, correct answer without tapping Check.
+  // Otherwise it ends the current letter while more letters are expected.
+  // A wrong last letter is only marked as finished, so that it can still be corrected.
+  const onPause = useEffectEvent(() => {
+    const entered = fromPattern(answer, lang);
+    if (entered === item) submit(entered);
+    else if (answer.split("/").length < item.length) setAnswer((a) => a + "/");
+    else setSettled(answer);
+  });
   useEffect(() => {
     if (mode !== "encode" || result || !answer || answer.endsWith("/") || holdBreak.current) return;
-    if (answer.split("/").length >= item.length) return;
-    const id = window.setTimeout(() => setAnswer((a) => a + "/"), LETTER_PAUSE_MS);
+    // a touch that is being held is still part of the letter
+    if (isKeying) return;
+    const id = window.setTimeout(onPause, LETTER_PAUSE_MS);
     return () => window.clearTimeout(id);
-  }, [mode, result, answer, item]);
-  const check = () => answer && submit(fromPattern(answer, lang));
+  }, [mode, result, answer, isKeying]);
+
+  // Letters → Morse on touch screens: touch the prompt area briefly for a dit, hold for a dah.
+  const endKeying = () => {
+    keying.current?.stopTone();
+    keying.current = null;
+    setIsKeying(false);
+  };
+  const ownTouch = (e: React.TouchEvent) =>
+    Array.from(e.changedTouches).find((touch) => touch.identifier === keying.current?.id);
+  const travelled = (touch: React.Touch) =>
+    Math.hypot(touch.clientX - keying.current!.x, touch.clientY - keying.current!.y);
+  const keyer = {
+    onTouchStart: (e: React.TouchEvent) => {
+      if (result || keying.current) return;
+      const touch = e.changedTouches[0];
+      keying.current = {
+        id: touch.identifier,
+        x: touch.clientX,
+        y: touch.clientY,
+        at: performance.now(),
+        stopTone: startTone(),
+      };
+      setIsKeying(true);
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const touch = ownTouch(e);
+      if (touch && travelled(touch) > TAP_SLOP_PX) endKeying();
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const touch = ownTouch(e);
+      if (!touch) return;
+      const tap = travelled(touch) <= TAP_SLOP_PX;
+      const duration = performance.now() - keying.current!.at;
+      endKeying();
+      // iOS only lets audio start from the end of a touch, so the first tone may be silent
+      unlockAudio();
+      if (tap) press(duration < DAH_MS ? "." : "-", false);
+    },
+    onTouchCancel: endKeying,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+
+  // Letters → Morse: how each target letter was keyed, once it is finished.
+  const keyed = answer.split("/");
+  const letterState = (i: number) => {
+    const finished =
+      i < keyed.length - 1 || (keyed[i] !== undefined && (!!result || settled === answer));
+    if (!finished && !result) return undefined;
+    return keyed[i] === MORSE[item[i]] ? "good" : "bad";
+  };
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -218,7 +298,14 @@ export function Trainer({ mode }: { mode: Mode }) {
       </div>
 
       <section
-        className={clsx(styles.prompt, result && (result.correct ? styles.correct : styles.wrong))}
+        className={clsx(
+          styles.prompt,
+          result && (result.correct ? styles.correct : styles.wrong),
+          mode === "encode" && styles.keyer,
+          isKeying && styles.keying,
+        )}
+        data-testid="prompt"
+        {...(mode === "encode" ? keyer : undefined)}
       >
         {!started ? (
           <div className={styles.stimulus}>
@@ -243,7 +330,29 @@ export function Trainer({ mode }: { mode: Mode }) {
                   playing={playing}
                 />
               )}
-              {mode === "encode" && <div className={styles.letters}>{item}</div>}
+              {mode === "encode" && (
+                <div className={styles.letters}>
+                  {[...item].map((c, i) => {
+                    const marked = letterState(i);
+                    return (
+                      <span
+                        key={i}
+                        className={styles.letter}
+                        data-testid="letter"
+                        data-state={marked}
+                      >
+                        {c}
+                        {/* always rendered, so marking a letter never shifts the layout */}
+                        <span className={styles.keyed} data-testid="keyed">
+                          {marked === "bad" && keyed[i] && (
+                            <RawPattern entered={keyed[i]} size="tiny" />
+                          )}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               {mode === "listen" && <FaHeadphones className={styles.ear} aria-hidden />}
             </div>
 
@@ -252,7 +361,7 @@ export function Trainer({ mode }: { mode: Mode }) {
                 answer ? (
                   <RawPattern entered={answer} cursor={!result} />
                 ) : (
-                  <span className={styles.hint}>{t("tapCode")}</span>
+                  <span className={styles.hint}>{t(touchDevice ? "touchHint" : "tapCode")}</span>
                 )
               ) : (
                 [...item].map((_, i) => (
