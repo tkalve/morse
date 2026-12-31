@@ -3,11 +3,16 @@
 //
 //   npm run words
 //
+// For each language it reads wordlists/<language>.txt and, when it exists,
+// swears/<language>-swears.txt (one word per line), e.g. wordlists/english.txt
+// and swears/english-swears.txt. Languages without a word list are skipped and
+// keep whatever was extracted for them before.
+//
 // Only lines made up purely of the language's letters are kept (no digits,
 // hyphens, spaces, accents or other symbols), limited to MIN..MAX letters.
 // The swear-word lists are there to make sure swear words are included: they
 // are filtered the same way and then always kept.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -19,14 +24,48 @@ const KEEP_ALL = 3;
 // Longer words are thinned out to at most this many per language.
 const LIMIT = 3500;
 
+// Language → the app's language code and the letters a word may consist of.
 const LANGUAGES = {
-  en: { words: "english-wordlist.txt", swear: "english-swearwords.txt", letters: "a-z" },
-  nb: { words: "norwegian-wordlist.txt", swear: "norwegian-swearwords.txt", letters: "a-zæøå" },
-  sv: { words: "swedish-wordlist.txt", swear: "swedish-swearwords.txt", letters: "a-zåäö" },
+  english: { code: "en", letters: "a-z" },
+  norwegian: { code: "nb", letters: "a-zæøå" },
+  nynorsk: { code: "nn", letters: "a-zæøå" },
+  swedish: { code: "sv", letters: "a-zåäö" },
 };
 
+const SOURCES = [
+  ["English words", "https://github.com/first20hours/google-10000-english"],
+  ["Swear words", "https://github.com/saadeghi/curse"],
+  ["Norwegian words", "https://github.com/0301/ordliste"],
+  ["Swedish words", "https://github.com/martinlindhe/wordlist_swedish"],
+];
+
+const wordFile = (language) => join("wordlists", `${language}.txt`);
+const swearFile = (language) => join("wordlists", `${language}-swears.txt`);
+const exists = (file) => existsSync(join(root, file));
+
+const languages = Object.keys(LANGUAGES);
+const available = languages.filter((language) => exists(wordFile(language)));
+const skipped = languages.filter((language) => !available.includes(language));
+
+if (!available.length) {
+  console.error(
+    [
+      "The raw word lists are not part of this repository, so there is nothing to extract from yet.",
+      "",
+      "Add one or more of these, one word per line:",
+      ...languages.map((l) => `  - ${wordFile(l).padEnd(24)} (and optionally ${swearFile(l)})`),
+      "",
+      "These are good places to get them:",
+      ...SOURCES.map(([what, url]) => `  - ${what.padEnd(16)} ${url}`),
+      "",
+      "The app itself does not need them: the extracted words in src/words/ are committed.",
+    ].join("\n"),
+  );
+  process.exit(1);
+}
+
 const lines = (file) =>
-  readFileSync(join(root, "wordlists", file), "utf8")
+  readFileSync(join(root, file), "utf8")
     .replace(/^\uFEFF/, "")
     .split(/\r?\n/)
     .map((l) => l.trim().toLowerCase())
@@ -34,10 +73,12 @@ const lines = (file) =>
 
 mkdirSync(join(root, "src", "words"), { recursive: true });
 
-for (const [lang, files] of Object.entries(LANGUAGES)) {
-  const valid = new RegExp(`^[${files.letters}]{${MIN},${MAX}}$`);
-  const swear = new Set(lines(files.swear).filter((w) => valid.test(w)));
-  const all = [...new Set(lines(files.words).filter((w) => valid.test(w)))];
+for (const language of available) {
+  const { code, letters } = LANGUAGES[language];
+  const valid = new RegExp(`^[${letters}]{${MIN},${MAX}}$`);
+  const hasSwears = exists(swearFile(language));
+  const swear = new Set(hasSwears ? lines(swearFile(language)).filter((w) => valid.test(w)) : []);
+  const all = [...new Set(lines(wordFile(language)).filter((w) => valid.test(w)))];
   const short = all.filter((w) => w.length <= KEEP_ALL);
   let long = all.filter((w) => w.length > KEEP_ALL);
   if (long.length > LIMIT) {
@@ -45,16 +86,16 @@ for (const [lang, files] of Object.entries(LANGUAGES)) {
     // alphabetical lists are sampled evenly to keep every starting letter.
     const n = long.length;
     long =
-      lang === "en"
+      language === "english"
         ? long.slice(0, LIMIT)
         : long.filter((_, i) => Math.floor(((i + 1) * LIMIT) / n) !== Math.floor((i * LIMIT) / n));
   }
   const words = [...new Set([...short, ...long, ...swear])].map((w) => w.toUpperCase()).sort();
-  writeFileSync(join(root, "src", "words", `${lang}.json`), JSON.stringify(words) + "\n");
+  writeFileSync(join(root, "src", "words", `${code}.json`), JSON.stringify(words) + "\n");
   const byLength = {};
   for (const w of words) byLength[w.length] = (byLength[w.length] ?? 0) + 1;
-  console.log(
-    `${lang}: ${words.length} words (of ${all.length} short words found, plus ${swear.size} swear words)`,
-    byLength,
-  );
+  const swears = hasSwears ? `${swear.size} swear words` : `no swear words`;
+  console.log(`${language}: ${words.length} words (${swears})`, byLength);
 }
+
+for (const language of skipped) console.log(`${language}: skipped, no ${wordFile(language)}`);

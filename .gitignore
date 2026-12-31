@@ -5,3 +5,4 @@ dist
 .cloudflare
 test-results
 playwright-report
+wordlists
