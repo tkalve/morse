@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
-import { MORSE, REVERSE } from "../src/morse";
+import { MORSE, reverse } from "../src/morse";
+
+const REVERSE = reverse("en");
 
 export { MORSE };
 

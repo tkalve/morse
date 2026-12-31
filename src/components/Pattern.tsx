@@ -1,13 +1,26 @@
 import { MORSE } from "../morse";
 
-export function Pattern({ text, className }: { text: string; className?: string }) {
+interface Props {
+  text: string;
+  className?: string;
+  /**
+   * While the text is being played: index of the dit/dah sounding now, counted
+   * across the whole text (-1 before the first one). Null when idle.
+   */
+  playing?: number | null;
+}
+
+export function Pattern({ text, className, playing = null }: Props) {
+  let n = 0;
   return (
-    <span className={`pattern ${className ?? ""}`} aria-label={text}>
+    <span className={`pattern ${className ?? ""} ${playing !== null ? "playing" : ""}`} aria-label={text}>
       {[...text].map((c, i) => (
         <span key={i} className="glyph">
-          {[...(MORSE[c] ?? "")].map((s, j) => (
-            <span key={j} className={s === "." ? "dit" : "dah"} />
-          ))}
+          {[...(MORSE[c] ?? "")].map((s, j) => {
+            const index = n++;
+            const state = playing === null ? "" : index === playing ? "now" : index < playing ? "played" : "";
+            return <span key={j} className={`${s === "." ? "dit" : "dah"} ${state}`} />;
+          })}
         </span>
       ))}
     </span>

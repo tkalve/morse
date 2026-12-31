@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { FaHeadphones, FaPlay } from "react-icons/fa6";
+import { useLang } from "../i18n";
+import { getWords } from "../words";
 import { MORSE, fromPattern, pretty } from "../morse";
-import { MODES } from "../modes";
 import { Pattern, RawPattern } from "../components/Pattern";
 import { audioAllowed, playMorse, stopAudio, unlockAudio } from "../audio";
 import {
-  MAX_LEVEL,
+  maxLevel,
   WINDOW,
   accuracy,
   activeChars,
@@ -26,8 +28,14 @@ interface Result {
 }
 
 export function Trainer({ mode }: { mode: Mode }) {
+  const { t } = useTranslation();
+  const lang = useLang();
   const state = useProgress()[mode];
-  const [item, setItem] = useState(() => pickItem(getState(mode), mode));
+  const pick = useCallback(
+    (previous?: string) => pickItem(getState(mode), mode, { lang, words: getWords(lang), previous }),
+    [mode, lang],
+  );
+  const [item, setItem] = useState(() => pick());
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [started, setStarted] = useState(mode !== "listen");
@@ -40,20 +48,22 @@ export function Trainer({ mode }: { mode: Mode }) {
       return false;
     }
   });
+  const [playing, setPlaying] = useState<number | null>(null);
   const hold = useRef<number>(undefined);
   const held = useRef(false);
   const timer = useRef<number>(undefined);
-  const info = MODES.find((m) => m.mode === mode)!;
-  const chars = activeChars(state.level);
+  const chars = activeChars(state.level, lang);
+  const max = maxLevel(lang);
 
   const next = useCallback(() => {
     window.clearTimeout(timer.current);
-    setItem((prev) => pickItem(getState(mode), mode, Math.random, prev));
+    stopAudio();
+    setItem((prev) => pick(prev));
     setAnswer("");
     setResult(null);
     setNotice("");
     setSpeedNote("");
-  }, [mode]);
+  }, [pick]);
 
   useEffect(() => () => {
     window.clearTimeout(timer.current);
@@ -63,7 +73,7 @@ export function Trainer({ mode }: { mode: Mode }) {
 
   const wpm = state.wpm;
   const play = useCallback(
-    () => void playMorse(item, mode === "listen" ? wpm : 12),
+    () => void playMorse(item, mode === "listen" ? wpm : 12, setPlaying),
     [item, wpm, mode],
   );
 
@@ -88,7 +98,7 @@ export function Trainer({ mode }: { mode: Mode }) {
         } catch {
           /* ignore */
         }
-        setNotice(`Auto listen ${on ? "on" : "off"}`);
+        setNotice(t(on ? "autoOn" : "autoOff"));
         navigator.vibrate?.(20);
       }, LONG_PRESS_MS);
     },
@@ -101,13 +111,13 @@ export function Trainer({ mode }: { mode: Mode }) {
   };
 
   const submit = (given: string) => {
-    const r = recordAnswer(mode, item, given);
+    const r = recordAnswer(mode, item, given, lang);
     setResult({ correct: r.correct, given });
     if (r.leveledUp) {
-      const added = activeChars(getState(mode).level).at(-1)!;
-      setNotice(`Level up! New character: ${added} ${pretty(MORSE[added])}`);
+      const added = activeChars(getState(mode).level, lang).at(-1)!;
+      setNotice(t("levelUp", { char: `${added} ${pretty(MORSE[added])}` }));
     }
-    if (r.wpmChange) setSpeedNote(`Speed ${r.wpmChange > 0 ? "up" : "down"} to ${getState(mode).wpm} WPM`);
+    if (r.wpmChange) setSpeedNote(t(r.wpmChange > 0 ? "speedUp" : "speedDown", { wpm: getState(mode).wpm }));
     if (r.correct) timer.current = window.setTimeout(next, r.leveledUp || r.wpmChange ? 1800 : 600);
   };
 
@@ -126,7 +136,7 @@ export function Trainer({ mode }: { mode: Mode }) {
     if (a.length === item.length) submit(a);
   };
   const back = () => !result && setAnswer((a) => a.slice(0, -1));
-  const check = () => answer && submit(fromPattern(answer));
+  const check = () => answer && submit(fromPattern(answer, lang));
 
   const pressRef = useRef(press);
   pressRef.current = press;
@@ -153,30 +163,30 @@ export function Trainer({ mode }: { mode: Mode }) {
         return;
       }
       const c = e.key.toUpperCase();
-      if (c.length === 1 && c !== " " && activeChars(getState(mode).level).includes(c)) pressRef.current(c);
+      if (c.length === 1 && c !== " " && activeChars(getState(mode).level, lang).includes(c)) pressRef.current(c);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, next]);
+  }, [mode, lang, next]);
 
   const acc = accuracy(state.window);
   const wrong = !!result && !result.correct;
-  const cols = chars.length > 25 ? 7 : 6; // including the listen/backspace column
+  const cols = chars.length > 36 ? 8 : chars.length > 25 ? 7 : 6; // including the listen/backspace column
 
   return (
     <main className="page trainer">
       <header>
         <Link to="/" className="back" onClick={stopAudio}>←</Link>
         <div className="grow">
-          <strong className="title">{info.title}</strong>
+          <strong className="title">{t(`modes.${mode}.title`)}</strong>
           <div className="sub">
-            Level {state.level}/{MAX_LEVEL}
-            {mode === "listen" && ` · ${wpm} WPM`}
+            {t("level", { level: Math.min(state.level, max), max })}
+            {mode === "listen" && ` · ${t("wpm", { wpm })}`}
           </div>
         </div>
         <div className="sub right">{state.window.length}/{WINDOW}<br />{state.window.length ? `${Math.round(acc * 100)}%` : "–"}</div>
       </header>
-      <div className="bar" title="Reach 90% over 20 items to unlock the next character">
+      <div className="bar" title={t("unlockHint")}>
         <div style={{ width: `${(state.window.length / WINDOW) * 100}%` }} className={acc >= 0.9 ? "ok" : ""} />
       </div>
 
@@ -184,20 +194,20 @@ export function Trainer({ mode }: { mode: Mode }) {
         {!started ? (
           <div className="stimulus">
             <button className="btn primary big" onClick={() => { unlockAudio(); setStarted(true); }}>
-              <FaPlay aria-hidden /> Start
+              <FaPlay aria-hidden /> {t("start")}
             </button>
           </div>
         ) : (
           <>
             <div className="stimulus">
-              {mode === "decode" && <Pattern text={item} className="large" />}
+              {mode === "decode" && <Pattern text={item} className={item.length > 2 ? "large medium" : "large"} playing={playing} />}
               {mode === "encode" && <div className="letters">{item}</div>}
               {mode === "listen" && <FaHeadphones className="ear" aria-hidden />}
             </div>
 
             <div className="answer" aria-live="polite">
               {mode === "encode" ? (
-                answer ? <RawPattern entered={answer} /> : <span className="muted">tap the code below</span>
+                answer ? <RawPattern entered={answer} /> : <span className="muted">{t("tapCode")}</span>
               ) : (
                 [...item].map((_, i) => <span key={i} className="slot">{answer[i] ?? ""}</span>)
               )}
@@ -206,15 +216,15 @@ export function Trainer({ mode }: { mode: Mode }) {
             {/* Every line is always rendered so that feedback never shifts the layout. */}
             <div className="feedback">
               <div className="status">
-                {result?.correct && <span className="good">✓ Correct</span>}
-                {wrong && <span className="bad">✗ It was <b>{item}</b></span>}
+                {result?.correct && <span className="good">✓ {t("correct")}</span>}
+                {wrong && <span className="bad">✗ {t("itWas")} <b>{item}</b></span>}
                 {wrong && mode !== "encode" && (
-                  <button className="btn primary next" onClick={next}>Next</button>
+                  <button className="btn primary next" onClick={next}>{t("next")}</button>
                 )}
               </div>
               {mode !== "decode" && (
                 <div className={wrong ? "" : "hidden"}>
-                  <Pattern text={item} />
+                  <Pattern text={item} playing={wrong ? playing : null} />
                 </div>
               )}
               <div className="notice">{notice}</div>
@@ -226,14 +236,14 @@ export function Trainer({ mode }: { mode: Mode }) {
 
       {started && (mode === "encode" ? (
         <div className="keys encode">
-          <button className="btn key dit-key" onClick={() => press(".")}>· dit</button>
-          <button className="btn key dah-key" onClick={() => press("-")}>− dah</button>
-          <button className="btn" onClick={() => press("/")}>next letter</button>
-          <button className="btn" onClick={back} aria-label="Backspace">⌫</button>
+          <button className="btn key dit-key" onClick={() => press(".")}>· {t("dit")}</button>
+          <button className="btn key dah-key" onClick={() => press("-")}>− {t("dah")}</button>
+          <button className="btn" onClick={() => press("/")}>{t("nextLetter")}</button>
+          <button className="btn" onClick={back} aria-label={t("backspace")}>⌫</button>
           {wrong ? (
-            <button className="btn primary wide" onClick={next}>Next</button>
+            <button className="btn primary wide" onClick={next}>{t("next")}</button>
           ) : (
-            <button className="btn primary wide" onClick={check} disabled={!answer || !!result}>Check</button>
+            <button className="btn primary wide" onClick={check} disabled={!answer || !!result}>{t("check")}</button>
           )}
         </div>
       ) : (
@@ -248,14 +258,14 @@ export function Trainer({ mode }: { mode: Mode }) {
           <div className="controls">
             <button
               className={`btn key listen ${auto || mode === "listen" ? "auto" : ""}`}
-              aria-label="Listen"
+              aria-label={t("listen")}
               aria-pressed={mode === "decode" ? auto : undefined}
-              title={mode === "decode" ? "Tap to listen, hold to toggle auto listen" : "Replay"}
+              title={mode === "decode" ? t("listenHint") : undefined}
               {...listenKey}
             >
               <FaPlay aria-hidden />
             </button>
-            <button className="btn key backspace" onClick={back} aria-label="Backspace">⌫</button>
+            <button className="btn key backspace" onClick={back} aria-label={t("backspace")}>⌫</button>
           </div>
         </div>
       ))}

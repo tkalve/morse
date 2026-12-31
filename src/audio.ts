@@ -25,11 +25,13 @@ export function stopAudio() {
 /**
  * Play text as Morse with Farnsworth timing: characters are sent at
  * `charWpm`, gaps are stretched so the overall speed equals `wpm`.
- * Resolves when playback ends (or is stopped).
+ * `onTone` is called with -1 when playback starts, then with the index of each
+ * dit/dah as it sounds, and with null once playback is over. Resolves when playback ends (or is stopped).
  */
-export function playMorse(text: string, wpm: number, charWpm = Math.max(18, wpm)) {
+export function playMorse(text: string, wpm: number, onTone?: (index: number | null) => void) {
   stopAudio();
   const c = getCtx();
+  const charWpm = Math.max(18, wpm);
   const unit = 1.2 / charWpm;
   const extra = Math.max(0, (60 * charWpm - 37.2 * wpm) / (charWpm * wpm));
   const charGap = (3 * extra) / 19 + 3 * unit;
@@ -43,7 +45,9 @@ export function playMorse(text: string, wpm: number, charWpm = Math.max(18, wpm)
 
   let t = c.currentTime + 0.15;
   const ramp = 0.004;
+  const starts: number[] = [];
   const tone = (len: number) => {
+    starts.push(t);
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(0.5, t + ramp);
     gain.gain.setValueAtTime(0.5, t + len - ramp);
@@ -67,8 +71,28 @@ export function playMorse(text: string, wpm: number, charWpm = Math.max(18, wpm)
   osc.start();
   osc.stop(t + 0.05);
 
+  // Follow the audio clock so the highlight stays in step with what is heard.
+  let frame = 0;
+  let shown = -1;
+  const follow = () => {
+    const now = c.currentTime - (c.outputLatency || 0);
+    let i = shown;
+    while (i + 1 < starts.length && starts[i + 1] <= now) i++;
+    if (i !== shown) onTone!((shown = i));
+    frame = requestAnimationFrame(follow);
+  };
+  if (onTone) {
+    onTone(-1);
+    frame = requestAnimationFrame(follow);
+  }
+
   return new Promise<void>((resolve) => {
+    let finished = false;
     const done = () => {
+      if (finished) return;
+      finished = true;
+      cancelAnimationFrame(frame);
+      onTone?.(null);
       if (stopCurrent === stop) stopCurrent = null;
       resolve();
     };

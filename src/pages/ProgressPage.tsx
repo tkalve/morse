@@ -1,44 +1,45 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { KOCH } from "../morse";
+import { useTranslation } from "react-i18next";
+import { useLang } from "../i18n";
+import { alphabetical, charOrder } from "../morse";
 import { MODES } from "../modes";
 import { Pattern } from "../components/Pattern";
-import { MAX_LEVEL, charAccuracy, resetProgress, useProgress, type Mode } from "../progress";
-
-const ALPHABETICAL = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?/"];
+import { charAccuracy, maxLevel, resetProgress, useProgress, type Mode } from "../progress";
 
 export function ProgressPage() {
+  const { t } = useTranslation();
+  const lang = useLang();
   const progress = useProgress();
   const [mode, setMode] = useState<Mode>("decode");
   const s = progress[mode];
+  const max = maxLevel(lang);
+  const order = charOrder(lang);
   return (
     <main className="page">
-      <Link to="/" className="back">← Back</Link>
-      <h1>Progress &amp; reference</h1>
+      <Link to="/" className="back">← {t("back")}</Link>
+      <h1>{t("progressTitle")}</h1>
       <div className="tabs" role="tablist">
         {MODES.map((m) => (
           <button
-            key={m.mode}
+            key={m}
             role="tab"
-            aria-selected={m.mode === mode}
+            aria-selected={m === mode}
             className="btn tab"
-            onClick={() => setMode(m.mode)}
+            onClick={() => setMode(m)}
           >
-            <strong>{m.title}</strong>
+            <strong>{t(`modes.${m}.title`)}</strong>
             <span>
-              Level {progress[m.mode].level}/{MAX_LEVEL}
-              {m.mode === "listen" && ` · ${progress[m.mode].wpm} WPM`}
+              {t("level", { level: Math.min(progress[m].level, max), max })}
+              {m === "listen" && ` · ${t("wpm", { wpm: progress[m].wpm })}`}
             </span>
           </button>
         ))}
       </div>
-      <p className="muted legend">
-        Border shows your accuracy, from <span className="bad">red</span> to{" "}
-        <span className="good">green</span>. Greyed letters are not unlocked yet.
-      </p>
+      <p className="muted legend">{t("legend")}</p>
       <div className="chargrid">
-        {ALPHABETICAL.map((c) => {
-          const locked = KOCH.indexOf(c) > s.level;
+        {alphabetical(lang).map((c) => {
+          const locked = order.indexOf(c) > s.level;
           const acc = locked ? undefined : charAccuracy(s.chars[c]);
           return (
             <div
@@ -48,16 +49,16 @@ export function ProgressPage() {
             >
               <b>{c}</b>
               <Pattern text={c} />
-              {!locked && <small>{acc === undefined ? "new" : `${Math.round(acc * 100)}%`}</small>}
+              {!locked && <small>{acc === undefined ? t("new") : `${Math.round(acc * 100)}%`}</small>}
             </div>
           );
         })}
       </div>
       <button
         className="btn danger"
-        onClick={() => confirm("Reset all progress?") && resetProgress()}
+        onClick={() => confirm(t("resetConfirm")) && resetProgress()}
       >
-        Reset progress
+        {t("reset")}
       </button>
     </main>
   );

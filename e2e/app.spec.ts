@@ -1,10 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { MORSE, answerDecode, heard, key, recordAudio } from "./helpers";
+import englishWords from "../src/words/en.json" with { type: "json" };
 
-const seed = (page: import("@playwright/test").Page, progress: object) =>
-  page.addInitScript((p) => {
-    if (!localStorage.getItem("morse:v1")) localStorage.setItem("morse:v1", JSON.stringify(p));
-  }, progress);
+const seed = (page: import("@playwright/test").Page, progress: object, lang?: string) =>
+  page.addInitScript(
+    ({ progress, lang }) => {
+      if (localStorage.getItem("morse:v1")) return;
+      localStorage.setItem("morse:v1", JSON.stringify(progress));
+      if (lang) localStorage.setItem("morse:lang", lang);
+    },
+    { progress, lang },
+  );
 
 const mode = (level: number, wpm = 10) => ({ level, window: [], chars: {}, wpm, speedWindow: [] });
 
@@ -94,7 +100,7 @@ test("listen: the audio played is valid Morse for the item, and speed adapts", a
 
   for (let i = 0; i < 10; i++) {
     const text = await heard(page, i);
-    expect(text).toMatch(/^[^?]{3}$/);
+    expect(text).toMatch(/^[^?]{2,3}$/);
     for (const c of text) await key(page, c).click();
     await expect(page.locator(".feedback")).toContainText("Correct");
     if (i === 9) await expect(page.locator(".feedback")).toContainText("Speed up to 11 WPM");
@@ -182,4 +188,84 @@ test("decode: tapping listen plays the item, holding it toggles auto listen", as
   await expect(listen).toHaveAttribute("aria-pressed", "true");
   await listen.click({ delay: 700 });
   await expect(listen).toHaveAttribute("aria-pressed", "false");
+});
+
+test("decode: listening highlights each dit and dah in turn", async ({ page }) => {
+  await seed(page, { decode: mode(12) });
+  await page.goto("/train/decode");
+  const pattern = page.locator(".pattern.large");
+  const symbols = await pattern.locator(".dit, .dah").count();
+  await pattern.evaluate((el) => {
+    const seen: number[] = [];
+    (window as any).__seen = seen;
+    new MutationObserver(() => {
+      const i = [...el.querySelectorAll(".dit, .dah")].findIndex((s) => s.classList.contains("now"));
+      if (i >= 0 && seen.at(-1) !== i) seen.push(i);
+    }).observe(el, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  });
+
+  await expect(pattern).not.toHaveClass(/playing/);
+  await key(page, "Listen").click();
+  await expect(pattern).toHaveClass(/playing/);
+  await expect(pattern).not.toHaveClass(/playing/, { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as any).__seen)).toEqual([...Array(symbols).keys()]);
+  await expect(pattern.locator(".now, .played")).toHaveCount(0);
+});
+
+test("language picker translates the app, adds national letters and is remembered", async ({ page }) => {
+  await page.goto("/");
+  const picker = page.getByRole("group", { name: "Language" });
+  await expect(picker.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: "Morse → Letters" })).toContainText("Level 1/39");
+
+  await picker.getByRole("button", { name: "Norsk" }).click();
+  await expect(page.getByRole("heading", { name: "Morsetrener" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "nb");
+  await expect(page.getByRole("link", { name: "Morse → Bokstaver" })).toContainText("Nivå 1/42");
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Norsk" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Fremgang og oversikt" }).click();
+  for (const c of "ÆØÅ") await expect(page.locator(".cell b", { hasText: c })).toBeVisible();
+  await expect(page.locator(".cell")).toHaveCount(43);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Svenska" }).click();
+  await page.getByRole("link", { name: "Framsteg och översikt" }).click();
+  for (const c of "ÅÄÖ") await expect(page.locator(".cell b", { hasText: c })).toBeVisible();
+  await expect(page.locator(".cell b", { hasText: "Æ" })).toHaveCount(0);
+});
+
+test("uses the browser language on first visit", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "sv-SE" });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Morsetränare" })).toBeVisible();
+  await context.close();
+});
+
+test("decode: shows real words once enough letters are unlocked", async ({ page }) => {
+  await seed(page, { decode: mode(25) });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Morse → Letters" }).click();
+  const words = new Set(englishWords);
+  const seen: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    seen.push(await answerDecode(page));
+    await expect(page.locator("header")).toContainText(`${i + 1}/20`);
+    await expect(page.locator(".status")).toBeEmpty();
+  }
+  expect(seen.filter((item) => words.has(item)).length).toBeGreaterThanOrEqual(4);
+});
+
+test("norwegian: all 43 characters fit on the keypad without scrolling", async ({ page }) => {
+  await seed(page, { decode: mode(42) }, "nb");
+  await page.goto("/train/decode");
+  await expect(page.locator("header")).toContainText("Nivå 42/42");
+  await expect(page.locator(".chars .key")).toHaveCount(43);
+  for (const c of "ÆØÅ") await expect(key(page, c)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+  const target = await answerDecode(page);
+  await expect(page.locator("header")).toContainText("1/20");
+  expect(target.length).toBeGreaterThan(1);
 });
