@@ -19,6 +19,8 @@ import {
   useProgress,
   type Mode,
 } from "../progress";
+import Dit from "../assets/dit.svg?react";
+import Dah from "../assets/dah.svg?react";
 
 import styles from "./Trainer.module.css";
 import Header from "../components/Header";
@@ -292,11 +294,11 @@ export function Trainer({ mode }: { mode: Mode }) {
         (mode === "encode" ? (
           <div className={styles.encodeKeys} data-testid="keypad">
             <div className={styles.paddles}>
-              <Button className={styles.paddle} onClick={() => press(".")}>
-                · {t("dit")}
+              <Button className={`${styles.paddle} ${styles.dit}`} onClick={() => press(".")}>
+                <Dit />
               </Button>
-              <Button className={styles.paddle} onClick={() => press("-")}>
-                − {t("dah")}
+              <Button className={`${styles.paddle} ${styles.dah}`} onClick={() => press("-")}>
+                <Dah />
               </Button>
             </div>
             <div className={keypadClass} style={keypadStyle}>

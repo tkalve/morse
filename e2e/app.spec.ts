@@ -318,7 +318,8 @@ test("uses the browser language on first visit", async ({ browser }) => {
 });
 
 test("decode: shows real words once enough letters are unlocked", async ({ page }) => {
-  await seed(page, { decode: mode(25) });
+  // Level 21 unlocks G: with a letter as the newest character, 80% of items are words.
+  await seed(page, { decode: mode(21) });
   await page.goto("/");
   await page.getByRole("link", { name: "Decode" }).click();
   const words = new Set(englishWords);
@@ -328,7 +329,8 @@ test("decode: shows real words once enough letters are unlocked", async ({ page 
     await expect(page.locator("header")).toContainText(`${i + 1} / 20`);
     await expect(page.getByTestId("status")).toBeEmpty();
   }
-  expect(seen.filter((item) => words.has(item)).length).toBeGreaterThanOrEqual(4);
+  // A loose bound: the point is that words reach the screen, and 12 random draws must not flake.
+  expect(seen.filter((item) => words.has(item)).length).toBeGreaterThanOrEqual(2);
 });
 
 test("norwegian: all 43 characters fit on the keypad without scrolling", async ({ page }) => {

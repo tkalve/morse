@@ -163,9 +163,12 @@
 }
 
 .paddles .paddle {
-  min-height: 88px;
   font-size: 22px;
   font-weight: 700;
+  > svg {
+    height: 64px;
+    width: 64px;
+  }
 }
 
 .keypad .submit {
