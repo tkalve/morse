@@ -294,11 +294,19 @@ export function Trainer({ mode }: { mode: Mode }) {
         (mode === "encode" ? (
           <div className={styles.encodeKeys} data-testid="keypad">
             <div className={styles.paddles}>
-              <Button className={`${styles.paddle} ${styles.dit}`} onClick={() => press(".")}>
-                <Dit />
+              <Button
+                className={`${styles.paddle} ${styles.dit}`}
+                aria-label={t("dit")}
+                onClick={() => press(".")}
+              >
+                <Dit aria-hidden />
               </Button>
-              <Button className={`${styles.paddle} ${styles.dah}`} onClick={() => press("-")}>
-                <Dah />
+              <Button
+                className={`${styles.paddle} ${styles.dah}`}
+                aria-label={t("dah")}
+                onClick={() => press("-")}
+              >
+                <Dah aria-hidden />
               </Button>
             </div>
             <div className={keypadClass} style={keypadStyle}>
