@@ -1,0 +1,65 @@
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.tabs .tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.tabs .tab[aria-selected="true"] {
+  border-color: var(--amber);
+  color: var(--fg);
+}
+
+.legend {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 4px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.character {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.accuracy {
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.locked {
+  background: none;
+}
+
+.locked .character {
+  color: var(--muted);
+}
+
+.reset {
+  margin-top: 24px;
+}

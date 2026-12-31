@@ -1,0 +1,331 @@
+.trainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Header */
+
+.sub {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.score {
+  text-align: right;
+}
+
+.bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--card);
+}
+
+.barFill {
+  height: 100%;
+  background: var(--muted);
+  transition: width 0.3s;
+}
+
+.barFill.onTrack {
+  background: var(--good);
+}
+
+/* Prompt: the item, the answer so far and the feedback */
+
+.prompt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  text-align: center;
+}
+
+.prompt.correct {
+  border-color: var(--good);
+}
+
+.prompt.wrong {
+  border-color: var(--bad);
+}
+
+.stimulus {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}
+
+.stimulus .start {
+  padding: 24px 40px;
+  font-size: 22px;
+}
+
+.start svg {
+  margin-right: 0.3em;
+}
+
+.ear {
+  color: var(--line);
+  font-size: 40px;
+}
+
+.letters {
+  font-size: 72px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.answer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+}
+
+.slot {
+  width: 44px;
+  height: 52px;
+  border-bottom: 3px solid var(--line);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+/* Every feedback line keeps its height when empty, so nothing jumps. */
+
+.feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.status .next {
+  min-height: 40px;
+  padding: 4px 20px;
+}
+
+.good {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.notice {
+  min-height: 1.4em;
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+/*
+ * Letters → Morse keys: two paddles, then the submit button filling the row
+ * beside a backspace key that sits exactly where it does on the keypad.
+ */
+
+.encodeKeys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.paddles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.paddles .paddle {
+  min-height: 88px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.keypad .submit {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  padding: 0 14px;
+}
+
+/*
+ * Keypad: letters fill rows from the bottom up, centred in the area left of
+ * the listen and backspace keys, which stay in the bottom-right corner.
+ */
+
+.keypad {
+  --gap: 8px;
+  --key: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.keypadLetters {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
+  justify-content: center;
+  gap: var(--gap);
+}
+
+.keypadControls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--gap);
+  width: var(--key);
+}
+
+.keypad .key {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.keypadLetters .key {
+  width: calc((100% - (var(--cols) - 2) * var(--gap)) / (var(--cols) - 1) - 0.1px);
+}
+
+.keypad.cols7 .key {
+  border-radius: 12px;
+  font-size: 19px;
+}
+
+.keypad.cols8 .key {
+  border-radius: 10px;
+  font-size: 17px;
+}
+
+.keypad .newest {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.keypad .listen {
+  color: var(--muted);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.keypad .listen.auto {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* Short phones: tighten everything so the keypad never pushes the page into scrolling. */
+@media (max-height: 700px) {
+  .trainer {
+    gap: 8px;
+  }
+
+  .sub {
+    font-size: 14px;
+  }
+
+  .stimulus {
+    min-height: 0;
+  }
+
+  .ear {
+    display: none;
+  }
+
+  .letters {
+    font-size: 52px;
+  }
+
+  .answer {
+    min-height: 46px;
+  }
+
+  .slot {
+    width: 38px;
+    height: 42px;
+    font-size: 26px;
+  }
+
+  .prompt {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .feedback {
+    gap: 2px;
+  }
+
+  .status {
+    min-height: 36px;
+  }
+
+  .status .next {
+    min-height: 34px;
+  }
+
+  .keypad {
+    --gap: 6px;
+  }
+
+  .encodeKeys,
+  .paddles {
+    gap: 6px;
+  }
+
+  .paddles .paddle {
+    min-height: 72px;
+  }
+
+  /* one more column, so one row fewer */
+  .keypad.cols7 {
+    --cols: 8 !important;
+  }
+
+  .keypad.cols8 {
+    --cols: 9 !important;
+  }
+
+  .keypad.cols7 .key {
+    border-radius: 10px;
+    font-size: 17px;
+  }
+
+  .keypad.cols8 .key {
+    border-radius: 9px;
+    font-size: 15px;
+  }
+}

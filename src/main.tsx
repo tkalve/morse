@@ -4,7 +4,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import "./i18n";
 import { router } from "./router";
 import { unlockAudio } from "./audio";
-import "./styles.css";
+import "./global.css";
 
 // iOS only starts audio from inside a gesture, so warm up on the first tap anywhere.
 document.addEventListener("click", unlockAudio, { once: true });

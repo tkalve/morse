@@ -1,21 +1,21 @@
 import type { Translation } from "./en";
 
 export const nb: Translation = {
-  title: "Morsetrener",
   intro:
     "Starter med to tegn og legger til ett nytt hver gang du når 90 % treffsikkerhet. Lyden går raskere etter hvert som du blir bedre.",
   language: "Språk",
   modes: {
-    decode: { title: "Morse → Bokstaver", blurb: "Se prikker og streker, velg riktig tegn" },
-    encode: { title: "Bokstaver → Morse", blurb: "Se et tegn, tast inn koden" },
-    listen: { title: "Lytt og skriv", blurb: "Lytt og skriv ned det du hører" },
+    decode: { title: "Dekod", blurb: "Se prikker og streker, velg riktig tegn" },
+    encode: { title: "Enkod", blurb: "Se et tegn, tast inn koden" },
+    listen: { title: "Transkriber", blurb: "Lytt og skriv ned det du hører" },
   },
   level: "Nivå {{level}}/{{max}}",
   wpm: "{{wpm}} WPM",
   recent: "{{percent}} % nylig",
   progressTitle: "Fremgang og oversikt",
   back: "Tilbake",
-  legend: "Kantfargen viser treffsikkerheten din, fra rødt til grønt. Grå bokstaver er ikke låst opp ennå.",
+  legend:
+    "Kantfargen viser treffsikkerheten din, fra rødt til grønt. Grå bokstaver er ikke låst opp ennå.",
   new: "ny",
   reset: "Nullstill fremgang",
   resetConfirm: "Nullstille all fremgang?",
@@ -28,7 +28,6 @@ export const nb: Translation = {
   check: "Sjekk",
   dit: "prikk",
   dah: "strek",
-  nextLetter: "neste bokstav",
   listen: "Lytt",
   listenHint: "Trykk for å lytte, hold inne for automatisk avspilling",
   backspace: "Slett",

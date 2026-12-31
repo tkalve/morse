@@ -1,0 +1,108 @@
+.pattern {
+  --dot: 10px;
+  --dash: 30px;
+  --symbol-gap: 9px;
+  --letter-gap: 28px;
+  --line-gap: 28px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--line-gap) var(--letter-gap);
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--symbol-gap);
+}
+
+.symbol {
+  display: inline-block;
+  height: var(--dot);
+  border-radius: calc(var(--dot) / 2);
+  background: var(--amber);
+  transition:
+    background-color 0.08s,
+    box-shadow 0.08s;
+}
+
+.dit {
+  width: var(--dot);
+}
+
+.dah {
+  width: var(--dash);
+}
+
+.cursor {
+  width: 2px;
+  height: calc(var(--dot) * 2);
+  border-radius: 1px;
+  background: var(--muted);
+}
+
+/* While playing, symbols start out grey and turn amber as they are sounded. */
+.pattern[data-playing] .symbol {
+  background: #434a59;
+}
+
+.pattern[data-playing] .symbol[data-state] {
+  background: var(--amber);
+}
+
+.pattern[data-playing] .symbol[data-state="now"] {
+  box-shadow: 0 0 14px 2px var(--amber);
+}
+
+.large {
+  --dot: 18px;
+  --dash: 54px;
+  --symbol-gap: 14px;
+  --letter-gap: 68px;
+  --line-gap: 60px;
+}
+
+.medium {
+  --dot: 13px;
+  --dash: 38px;
+  --symbol-gap: 10px;
+  --letter-gap: 52px;
+  --line-gap: 40px;
+}
+
+.small {
+  --dot: 8px;
+  --dash: 22px;
+  --symbol-gap: 6px;
+  --letter-gap: 30px;
+  --line-gap: 24px;
+}
+
+.tiny {
+  --dot: 6px;
+  --dash: 15px;
+  --symbol-gap: 6px;
+}
+
+/* Short phones */
+@media (max-height: 700px) {
+  .large {
+    --dot: 12px;
+    --dash: 34px;
+    --symbol-gap: 9px;
+    --letter-gap: 44px;
+    --line-gap: 36px;
+  }
+
+  .medium {
+    --dot: 10px;
+    --dash: 28px;
+    --symbol-gap: 7px;
+    --letter-gap: 36px;
+    --line-gap: 24px;
+  }
+
+  .small {
+    --line-gap: 16px;
+  }
+}

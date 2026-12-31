@@ -1,8 +1,12 @@
+import clsx from "clsx";
 import { MORSE } from "../morse";
+import styles from "./Pattern.module.css";
+
+type Size = "large" | "medium" | "small" | "tiny";
 
 interface Props {
   text: string;
-  className?: string;
+  size?: Size;
   /**
    * While the text is being played: index of the dit/dah sounding now, counted
    * across the whole text (-1 before the first one). Null when idle.
@@ -10,16 +14,36 @@ interface Props {
   playing?: number | null;
 }
 
-export function Pattern({ text, className, playing = null }: Props) {
+const Symbol = ({ symbol, state }: { symbol: string; state?: "now" | "played" }) => (
+  <span
+    className={clsx(styles.symbol, symbol === "." ? styles.dit : styles.dah)}
+    data-symbol={symbol === "." ? "dit" : "dah"}
+    data-state={state}
+  />
+);
+
+export function Pattern({ text, size, playing = null }: Props) {
   let n = 0;
   return (
-    <span className={`pattern ${className ?? ""} ${playing !== null ? "playing" : ""}`} aria-label={text}>
+    <span
+      className={clsx(styles.pattern, size && styles[size])}
+      aria-label={text}
+      data-pattern
+      data-playing={playing !== null ? "" : undefined}
+    >
       {[...text].map((c, i) => (
-        <span key={i} className="glyph">
+        <span key={i} className={styles.glyph}>
           {[...(MORSE[c] ?? "")].map((s, j) => {
             const index = n++;
-            const state = playing === null ? "" : index === playing ? "now" : index < playing ? "played" : "";
-            return <span key={j} className={`${s === "." ? "dit" : "dah"} ${state}`} />;
+            const state =
+              playing === null
+                ? undefined
+                : index === playing
+                  ? "now"
+                  : index < playing
+                    ? "played"
+                    : undefined;
+            return <Symbol key={j} symbol={s} state={state} />;
           })}
         </span>
       ))}
@@ -27,14 +51,21 @@ export function Pattern({ text, className, playing = null }: Props) {
   );
 }
 
-export function RawPattern({ entered }: { entered: string }) {
+/**
+ * A pattern as entered by the user: dots and dashes with "/" between letters.
+ * The cursor marks where the next symbol goes, so a letter break is visible
+ * before anything has been entered for the new letter.
+ */
+export function RawPattern({ entered, cursor = false }: { entered: string; cursor?: boolean }) {
+  const letters = entered.split("/");
   return (
-    <span className="pattern">
-      {entered.split("/").map((p, i) => (
-        <span key={i} className="glyph">
+    <span className={styles.pattern}>
+      {letters.map((p, i) => (
+        <span key={i} className={styles.glyph} data-glyph>
           {[...p].map((s, j) => (
-            <span key={j} className={s === "." ? "dit" : "dah"} />
+            <Symbol key={j} symbol={s} />
           ))}
+          {cursor && i === letters.length - 1 && <span className={styles.cursor} />}
         </span>
       ))}
     </span>

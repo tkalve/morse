@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { FaHeadphones, FaPlay } from "react-icons/fa6";
 import { useLang } from "../i18n";
 import { getWords } from "../words";
 import { MORSE, fromPattern, pretty } from "../morse";
+import { Button } from "../components/Button";
+import { Page } from "../components/Page";
 import { Pattern, RawPattern } from "../components/Pattern";
 import { audioAllowed, playMorse, stopAudio, unlockAudio } from "../audio";
 import {
-  maxLevel,
   WINDOW,
   accuracy,
   activeChars,
@@ -19,8 +20,13 @@ import {
   type Mode,
 } from "../progress";
 
+import styles from "./Trainer.module.css";
+import Header from "../components/Header";
+
 const AUTO_KEY = "morse:auto";
 const LONG_PRESS_MS = 500;
+// Letters → Morse: a pause this long after a dit or dah ends the letter.
+const LETTER_PAUSE_MS = 800;
 
 interface Result {
   correct: boolean;
@@ -32,7 +38,8 @@ export function Trainer({ mode }: { mode: Mode }) {
   const lang = useLang();
   const state = useProgress()[mode];
   const pick = useCallback(
-    (previous?: string) => pickItem(getState(mode), mode, { lang, words: getWords(lang), previous }),
+    (previous?: string) =>
+      pickItem(getState(mode), mode, { lang, words: getWords(lang), previous }),
     [mode, lang],
   );
   const [item, setItem] = useState(() => pick());
@@ -52,8 +59,9 @@ export function Trainer({ mode }: { mode: Mode }) {
   const hold = useRef<number>(undefined);
   const held = useRef(false);
   const timer = useRef<number>(undefined);
+  // set when backspace removed a letter break, so the pause does not put it straight back
+  const holdBreak = useRef(false);
   const chars = activeChars(state.level, lang);
-  const max = maxLevel(lang);
 
   const next = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -65,11 +73,14 @@ export function Trainer({ mode }: { mode: Mode }) {
     setSpeedNote("");
   }, [pick]);
 
-  useEffect(() => () => {
-    window.clearTimeout(timer.current);
-    window.clearTimeout(hold.current);
-    stopAudio();
-  }, []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      window.clearTimeout(hold.current);
+      stopAudio();
+    },
+    [],
+  );
 
   const wpm = state.wpm;
   const play = useCallback(
@@ -78,11 +89,14 @@ export function Trainer({ mode }: { mode: Mode }) {
   );
 
   // Listen mode always plays new items; decode plays them when auto mode is on.
-  useEffect(() => {
+  // An effect event, so that a speed change mid-item does not replay it.
+  const autoPlay = useEffectEvent((text: string) => {
     if (result) return;
-    if (mode === "listen" ? started : mode === "decode" && auto && audioAllowed()) play();
-    // only replay when the item changes, not when speed changes mid-item
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (mode === "listen" || (mode === "decode" && auto && audioAllowed()))
+      void playMorse(text, mode === "listen" ? wpm : 12, setPlaying);
+  });
+  useEffect(() => {
+    if (started) autoPlay(item);
   }, [item, started]);
 
   const listenKey = {
@@ -117,7 +131,12 @@ export function Trainer({ mode }: { mode: Mode }) {
       const added = activeChars(getState(mode).level, lang).at(-1)!;
       setNotice(t("levelUp", { char: `${added} ${pretty(MORSE[added])}` }));
     }
-    if (r.wpmChange) setSpeedNote(t(r.wpmChange > 0 ? "speedUp" : "speedDown", { wpm: getState(mode).wpm }));
+    if (r.wpmChange)
+      setSpeedNote(
+        t(r.wpmChange > 0 ? "speedUp" : "speedDown", {
+          wpm: getState(mode).wpm,
+        }),
+      );
     if (r.correct) timer.current = window.setTimeout(next, r.leveledUp || r.wpmChange ? 1800 : 600);
   };
 
@@ -126,6 +145,7 @@ export function Trainer({ mode }: { mode: Mode }) {
     if (mode === "encode") {
       if (c === "/") setAnswer((a) => (a && !a.endsWith("/") ? a + "/" : a));
       else {
+        holdBreak.current = false;
         void playMorse(c === "." ? "E" : "T", 15);
         setAnswer((a) => a + c);
       }
@@ -135,140 +155,205 @@ export function Trainer({ mode }: { mode: Mode }) {
     setAnswer(a);
     if (a.length === item.length) submit(a);
   };
-  const back = () => !result && setAnswer((a) => a.slice(0, -1));
+  const back = () => {
+    if (result) return;
+    holdBreak.current = answer.endsWith("/");
+    setAnswer((a) => a.slice(0, -1));
+  };
+
+  // Letters → Morse: pausing ends the current letter while more letters are expected.
+  useEffect(() => {
+    if (mode !== "encode" || result || !answer || answer.endsWith("/") || holdBreak.current) return;
+    if (answer.split("/").length >= item.length) return;
+    const id = window.setTimeout(() => setAnswer((a) => a + "/"), LETTER_PAUSE_MS);
+    return () => window.clearTimeout(id);
+  }, [mode, result, answer, item]);
   const check = () => answer && submit(fromPattern(answer, lang));
 
-  const pressRef = useRef(press);
-  pressRef.current = press;
-  const backRef = useRef(back);
-  backRef.current = back;
-  const checkRef = useRef(check);
-  checkRef.current = check;
-  const resultRef = useRef(result);
-  resultRef.current = result;
-
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (result) {
+      if (e.key === "Enter" || e.key === " ") next();
+      return;
+    }
+    if (e.key === "Backspace") return back();
+    if (mode === "encode") {
+      if (e.key === "." || e.key === "j") press(".");
+      else if (e.key === "-" || e.key === "k") press("-");
+      else if (e.key === " ") press("/");
+      else if (e.key === "Enter") check();
+      return;
+    }
+    const c = e.key.toUpperCase();
+    if (c.length === 1 && c !== " " && chars.includes(c)) press(c);
+  });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (resultRef.current) {
-        if (e.key === "Enter" || e.key === " ") next();
-        return;
-      }
-      if (e.key === "Backspace") return backRef.current();
-      if (mode === "encode") {
-        if (e.key === "." || e.key === "j") pressRef.current(".");
-        else if (e.key === "-" || e.key === "k") pressRef.current("-");
-        else if (e.key === " ") pressRef.current("/");
-        else if (e.key === "Enter") checkRef.current();
-        return;
-      }
-      const c = e.key.toUpperCase();
-      if (c.length === 1 && c !== " " && activeChars(getState(mode).level, lang).includes(c)) pressRef.current(c);
-    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, lang, next]);
+  }, []);
 
   const acc = accuracy(state.window);
   const wrong = !!result && !result.correct;
   const cols = chars.length > 36 ? 8 : chars.length > 25 ? 7 : 6; // including the listen/backspace column
+  const keypadClass = clsx(styles.keypad, cols === 7 && styles.cols7, cols === 8 && styles.cols8);
+  const keypadStyle = { "--cols": cols } as React.CSSProperties;
 
   return (
-    <main className="page trainer">
-      <header>
-        <Link to="/" className="back" onClick={stopAudio}>←</Link>
-        <div className="grow">
-          <strong className="title">{t(`modes.${mode}.title`)}</strong>
-          <div className="sub">
-            {t("level", { level: Math.min(state.level, max), max })}
-            {mode === "listen" && ` · ${t("wpm", { wpm })}`}
-          </div>
+    <Page className={styles.trainer}>
+      <Header title={t(`modes.${mode}.title`)}>
+        <div className={clsx(styles.sub, styles.score)}>
+          <span>
+            {state.window.length} / {WINDOW}
+          </span>
+          {state.window.length > 0 && <span> · {`${Math.round(acc * 100)}%`}</span>}
         </div>
-        <div className="sub right">{state.window.length}/{WINDOW}<br />{state.window.length ? `${Math.round(acc * 100)}%` : "–"}</div>
-      </header>
-      <div className="bar" title={t("unlockHint")}>
-        <div style={{ width: `${(state.window.length / WINDOW) * 100}%` }} className={acc >= 0.9 ? "ok" : ""} />
+      </Header>
+      <div className={styles.bar} title={t("unlockHint")}>
+        <div
+          className={clsx(styles.barFill, acc >= 0.9 && styles.onTrack)}
+          style={{ width: `${(state.window.length / WINDOW) * 100}%` }}
+        />
       </div>
 
-      <section className={`prompt ${result ? (result.correct ? "right" : "wrong") : ""}`}>
+      <section
+        className={clsx(styles.prompt, result && (result.correct ? styles.correct : styles.wrong))}
+      >
         {!started ? (
-          <div className="stimulus">
-            <button className="btn primary big" onClick={() => { unlockAudio(); setStarted(true); }}>
+          <div className={styles.stimulus}>
+            <Button
+              variant="primary"
+              className={styles.start}
+              onClick={() => {
+                unlockAudio();
+                setStarted(true);
+              }}
+            >
               <FaPlay aria-hidden /> {t("start")}
-            </button>
+            </Button>
           </div>
         ) : (
           <>
-            <div className="stimulus">
-              {mode === "decode" && <Pattern text={item} className={item.length > 2 ? "large medium" : "large"} playing={playing} />}
-              {mode === "encode" && <div className="letters">{item}</div>}
-              {mode === "listen" && <FaHeadphones className="ear" aria-hidden />}
+            <div className={styles.stimulus} data-testid="stimulus">
+              {mode === "decode" && (
+                <Pattern
+                  text={item}
+                  size={item.length > 2 ? "medium" : "large"}
+                  playing={playing}
+                />
+              )}
+              {mode === "encode" && <div className={styles.letters}>{item}</div>}
+              {mode === "listen" && <FaHeadphones className={styles.ear} aria-hidden />}
             </div>
 
-            <div className="answer" aria-live="polite">
+            <div className={styles.answer} aria-live="polite" data-testid="answer">
               {mode === "encode" ? (
-                answer ? <RawPattern entered={answer} /> : <span className="muted">{t("tapCode")}</span>
+                answer ? (
+                  <RawPattern entered={answer} cursor={!result} />
+                ) : (
+                  <span className={styles.hint}>{t("tapCode")}</span>
+                )
               ) : (
-                [...item].map((_, i) => <span key={i} className="slot">{answer[i] ?? ""}</span>)
+                [...item].map((_, i) => (
+                  <span key={i} className={styles.slot} data-testid="slot">
+                    {answer[i] ?? ""}
+                  </span>
+                ))
               )}
             </div>
 
             {/* Every line is always rendered so that feedback never shifts the layout. */}
-            <div className="feedback">
-              <div className="status">
-                {result?.correct && <span className="good">✓ {t("correct")}</span>}
-                {wrong && <span className="bad">✗ {t("itWas")} <b>{item}</b></span>}
+            <div className={styles.feedback} data-testid="feedback">
+              <div className={styles.status} data-testid="status">
+                {result?.correct && <span className={styles.good}>✓ {t("correct")}</span>}
+                {wrong && (
+                  <span className={styles.bad}>
+                    ✗ {t("itWas")} <b>{item}</b>
+                  </span>
+                )}
                 {wrong && mode !== "encode" && (
-                  <button className="btn primary next" onClick={next}>{t("next")}</button>
+                  <Button variant="primary" className={styles.next} onClick={next}>
+                    {t("next")}
+                  </Button>
                 )}
               </div>
               {mode !== "decode" && (
-                <div className={wrong ? "" : "hidden"}>
-                  <Pattern text={item} playing={wrong ? playing : null} />
+                <div className={clsx(!wrong && styles.hidden)}>
+                  <Pattern text={item} size="small" playing={wrong ? playing : null} />
                 </div>
               )}
-              <div className="notice">{notice}</div>
-              {mode === "listen" && <div className="notice">{speedNote}</div>}
+              <div className={styles.notice}>{notice}</div>
+              {mode === "listen" && <div className={styles.notice}>{speedNote}</div>}
             </div>
           </>
         )}
       </section>
 
-      {started && (mode === "encode" ? (
-        <div className="keys encode">
-          <button className="btn key dit-key" onClick={() => press(".")}>· {t("dit")}</button>
-          <button className="btn key dah-key" onClick={() => press("-")}>− {t("dah")}</button>
-          <button className="btn" onClick={() => press("/")}>{t("nextLetter")}</button>
-          <button className="btn" onClick={back} aria-label={t("backspace")}>⌫</button>
-          {wrong ? (
-            <button className="btn primary wide" onClick={next}>{t("next")}</button>
-          ) : (
-            <button className="btn primary wide" onClick={check} disabled={!answer || !!result}>{t("check")}</button>
-          )}
-        </div>
-      ) : (
-        <div className={`keys pad cols-${cols}`} style={{ "--cols": cols } as React.CSSProperties}>
-          <div className="chars">
-            {chars.map((c, i) => (
-              <button key={c} className={`btn key ${i === chars.length - 1 ? "new" : ""}`} onClick={() => press(c)}>
-                {c}
-              </button>
-            ))}
+      {started &&
+        (mode === "encode" ? (
+          <div className={styles.encodeKeys} data-testid="keypad">
+            <div className={styles.paddles}>
+              <Button className={styles.paddle} onClick={() => press(".")}>
+                · {t("dit")}
+              </Button>
+              <Button className={styles.paddle} onClick={() => press("-")}>
+                − {t("dah")}
+              </Button>
+            </div>
+            <div className={keypadClass} style={keypadStyle}>
+              {wrong ? (
+                <Button variant="primary" className={styles.submit} onClick={next}>
+                  {t("next")}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  className={styles.submit}
+                  onClick={check}
+                  disabled={!answer || !!result}
+                >
+                  {t("check")}
+                </Button>
+              )}
+              <div className={styles.keypadControls}>
+                <Button className={styles.key} onClick={back} aria-label={t("backspace")}>
+                  ⌫
+                </Button>
+              </div>
+            </div>
           </div>
-          <div className="controls">
-            <button
-              className={`btn key listen ${auto || mode === "listen" ? "auto" : ""}`}
-              aria-label={t("listen")}
-              aria-pressed={mode === "decode" ? auto : undefined}
-              title={mode === "decode" ? t("listenHint") : undefined}
-              {...listenKey}
-            >
-              <FaPlay aria-hidden />
-            </button>
-            <button className="btn key backspace" onClick={back} aria-label={t("backspace")}>⌫</button>
+        ) : (
+          <div className={keypadClass} style={keypadStyle} data-testid="keypad">
+            <div className={styles.keypadLetters} data-testid="keypad-letters">
+              {chars.map((c, i) => (
+                <Button
+                  key={c}
+                  className={clsx(styles.key, i === chars.length - 1 && styles.newest)}
+                  onClick={() => press(c)}
+                >
+                  {c}
+                </Button>
+              ))}
+            </div>
+            <div className={styles.keypadControls}>
+              <Button
+                className={clsx(
+                  styles.key,
+                  styles.listen,
+                  (auto || mode === "listen") && styles.auto,
+                )}
+                aria-label={t("listen")}
+                aria-pressed={mode === "decode" ? auto : undefined}
+                title={mode === "decode" ? t("listenHint") : undefined}
+                {...listenKey}
+              >
+                <FaPlay aria-hidden />
+              </Button>
+              <Button className={styles.key} onClick={back} aria-label={t("backspace")}>
+                ⌫
+              </Button>
+            </div>
           </div>
-        </div>
-      ))}
-    </main>
+        ))}
+    </Page>
   );
 }

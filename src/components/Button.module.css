@@ -1,0 +1,43 @@
+/*
+ * Callers that restyle a button should do so with a more specific selector
+ * (e.g. `.keypad .key`), since the order of CSS modules in the bundle is not
+ * guaranteed.
+ */
+.button {
+  min-height: 52px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.button:active {
+  background: var(--line);
+}
+
+.button:disabled {
+  opacity: 0.4;
+}
+
+.button svg {
+  vertical-align: -0.125em;
+}
+
+.primary {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #1a1200;
+  font-weight: 700;
+}
+
+.primary:active {
+  background: var(--amber-active);
+}
+
+.danger {
+  color: var(--bad);
+}

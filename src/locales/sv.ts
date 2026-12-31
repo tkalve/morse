@@ -1,21 +1,21 @@
 import type { Translation } from "./en";
 
 export const sv: Translation = {
-  title: "Morsetränare",
   intro:
     "Börjar med två tecken och lägger till ett nytt varje gång du når 90 % träffsäkerhet. Ljudet går snabbare i takt med att du blir bättre.",
   language: "Språk",
   modes: {
-    decode: { title: "Morse → Bokstäver", blurb: "Se punkter och streck, välj rätt tecken" },
-    encode: { title: "Bokstäver → Morse", blurb: "Se ett tecken, knacka in koden" },
-    listen: { title: "Lyssna och skriv", blurb: "Lyssna och skriv ner det du hör" },
+    decode: { title: "Avkoda", blurb: "Se punkter och streck, välj rätt tecken" },
+    encode: { title: "Koda", blurb: "Se ett tecken, knacka in koden" },
+    listen: { title: "Transkribera", blurb: "Lyssna och skriv ner det du hör" },
   },
   level: "Nivå {{level}}/{{max}}",
   wpm: "{{wpm}} WPM",
   recent: "{{percent}} % senaste",
   progressTitle: "Framsteg och översikt",
   back: "Tillbaka",
-  legend: "Kantfärgen visar din träffsäkerhet, från rött till grönt. Grå bokstäver är inte upplåsta än.",
+  legend:
+    "Kantfärgen visar din träffsäkerhet, från rött till grönt. Grå bokstäver är inte upplåsta än.",
   new: "ny",
   reset: "Nollställ framsteg",
   resetConfirm: "Nollställa alla framsteg?",
@@ -28,7 +28,6 @@ export const sv: Translation = {
   check: "Kontrollera",
   dit: "punkt",
   dah: "streck",
-  nextLetter: "nästa bokstav",
   listen: "Lyssna",
   listenHint: "Tryck för att lyssna, håll in för automatisk uppspelning",
   backspace: "Radera",

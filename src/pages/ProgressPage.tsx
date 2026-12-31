@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import clsx from "clsx";
 import { useTranslation } from "react-i18next";
+import { Button } from "../components/Button";
+import { Page } from "../components/Page";
+import { Pattern } from "../components/Pattern";
 import { useLang } from "../i18n";
 import { alphabetical, charOrder } from "../morse";
 import { MODES } from "../modes";
-import { Pattern } from "../components/Pattern";
 import { charAccuracy, maxLevel, resetProgress, useProgress, type Mode } from "../progress";
+import styles from "./ProgressPage.module.css";
+import Header from "../components/Header";
 
 export function ProgressPage() {
   const { t } = useTranslation();
@@ -16,16 +20,16 @@ export function ProgressPage() {
   const max = maxLevel(lang);
   const order = charOrder(lang);
   return (
-    <main className="page">
-      <Link to="/" className="back">← {t("back")}</Link>
-      <h1>{t("progressTitle")}</h1>
-      <div className="tabs" role="tablist">
+    <Page>
+      <Header title={t("progressTitle")} />
+
+      <div className={styles.tabs} role="tablist">
         {MODES.map((m) => (
-          <button
+          <Button
             key={m}
             role="tab"
             aria-selected={m === mode}
-            className="btn tab"
+            className={styles.tab}
             onClick={() => setMode(m)}
           >
             <strong>{t(`modes.${m}.title`)}</strong>
@@ -33,33 +37,44 @@ export function ProgressPage() {
               {t("level", { level: Math.min(progress[m].level, max), max })}
               {m === "listen" && ` · ${t("wpm", { wpm: progress[m].wpm })}`}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
-      <p className="muted legend">{t("legend")}</p>
-      <div className="chargrid">
+      <p className={styles.legend}>{t("legend")}</p>
+      <div className={styles.grid}>
         {alphabetical(lang).map((c) => {
           const locked = order.indexOf(c) > s.level;
           const acc = locked ? undefined : charAccuracy(s.chars[c]);
           return (
             <div
               key={c}
-              className={`cell ${locked ? "locked" : ""}`}
-              style={acc === undefined ? undefined : { borderColor: `hsl(${Math.round(acc * 120)} 70% 50%)` }}
+              className={clsx(styles.cell, locked && styles.locked)}
+              style={
+                acc === undefined
+                  ? undefined
+                  : { borderColor: `hsl(${Math.round(acc * 120)} 70% 50%)` }
+              }
+              data-testid="cell"
+              data-locked={locked ? "" : undefined}
             >
-              <b>{c}</b>
-              <Pattern text={c} />
-              {!locked && <small>{acc === undefined ? t("new") : `${Math.round(acc * 100)}%`}</small>}
+              <b className={styles.character}>{c}</b>
+              <Pattern text={c} size="tiny" />
+              {!locked && (
+                <small className={styles.accuracy}>
+                  {acc === undefined ? t("new") : `${Math.round(acc * 100)}%`}
+                </small>
+              )}
             </div>
           );
         })}
       </div>
-      <button
-        className="btn danger"
+      <Button
+        variant="danger"
+        className={styles.reset}
         onClick={() => confirm(t("resetConfirm")) && resetProgress()}
       >
         {t("reset")}
-      </button>
-    </main>
+      </Button>
+    </Page>
   );
 }

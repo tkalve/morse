@@ -52,7 +52,8 @@ describe("progression", () => {
   });
   it("does not level up at low accuracy", () => {
     let s = base();
-    for (let i = 0; i < WINDOW; i++) s = applyAnswer(s, "decode", "K", i % 2 ? "K" : "M", "en").state;
+    for (let i = 0; i < WINDOW; i++)
+      s = applyAnswer(s, "decode", "K", i % 2 ? "K" : "M", "en").state;
     expect(s.level).toBe(1);
   });
   it("stops at the last character of the language", () => {
@@ -81,7 +82,7 @@ describe("picking items", () => {
         const unlocked = activeChars(level, lang);
         for (let i = 0; i < 60; i++) {
           const item = pickItem(base(level), "listen", { lang, words, rand });
-          expect([...item].every((c) => unlocked.includes(c)), `${lang} ${level} ${item}`).toBe(true);
+          expect([...item].filter((c) => !unlocked.includes(c))).toEqual([]);
         }
       }
     }
@@ -90,7 +91,9 @@ describe("picking items", () => {
   it("mostly picks real words once enough can be spelled", () => {
     const rand = seeded();
     const words = new Set(en);
-    const items = Array.from({ length: 300 }, () => pickItem(base(13), "decode", { lang: "en", words: en, rand }));
+    const items = Array.from({ length: 300 }, () =>
+      pickItem(base(13), "decode", { lang: "en", words: en, rand }),
+    );
     const share = items.filter((i) => words.has(i)).length / items.length;
     expect(share).toBeGreaterThan(0.6);
     // random groups remain in the mix so that every character is practised
@@ -110,8 +113,13 @@ describe("picking items", () => {
   it("falls back to groups that favour consonant–vowel combinations", () => {
     // K M R S U A: no words given, two vowels unlocked
     const mixed = (rand: () => number, words?: string[]) => {
-      const state = { ...base(5), chars: Object.fromEntries([..."KMRSUA"].map((c) => [c, { n: 10, ok: 10 }])) };
-      const items = Array.from({ length: 2000 }, () => pickItem(state, "decode", { lang: "en", words, rand }));
+      const state = {
+        ...base(5),
+        chars: Object.fromEntries([..."KMRSUA"].map((c) => [c, { n: 10, ok: 10 }])),
+      };
+      const items = Array.from({ length: 2000 }, () =>
+        pickItem(state, "decode", { lang: "en", words, rand }),
+      );
       expect(items.every((i) => i.length === 2)).toBe(true);
       return items.filter((i) => /[UA]/.test(i) && /[KMRS]/.test(i)).length / items.length;
     };
@@ -123,13 +131,17 @@ describe("picking items", () => {
 });
 
 describe("extracted word lists", () => {
-  it.each([["en", en], ["nb", nb], ["sv", sv]] as const)("%s holds only short, letter-only words", (lang, words) => {
+  it.each([
+    ["en", en],
+    ["nb", nb],
+    ["sv", sv],
+  ] as const)("%s holds only short, letter-only words", (lang, words) => {
     expect(words.length).toBeGreaterThan(1000);
     expect(words.length).toBeLessThan(6000);
     for (const w of words) {
       expect(w.length).toBeGreaterThanOrEqual(2);
       expect(w.length).toBeLessThanOrEqual(5);
-      expect([...w].every((c) => isLetter(c, lang)), w).toBe(true);
+      expect([...w].filter((c) => !isLetter(c, lang))).toEqual([]);
     }
     expect(new Set(words).size).toBe(words.length);
   });

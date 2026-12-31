@@ -46,8 +46,7 @@ export function groupLength(mode: Mode, level: number) {
   return level < 4 ? 1 : level < 10 ? 2 : level < 20 ? 3 : mode === "listen" ? 5 : 4;
 }
 
-export const accuracy = (w: boolean[]) =>
-  w.length ? w.filter(Boolean).length / w.length : 0;
+export const accuracy = (w: boolean[]) => (w.length ? w.filter(Boolean).length / w.length : 0);
 
 export function charAccuracy(s: CharStat | undefined) {
   return s && s.n > 0 ? s.ok / s.n : undefined;
@@ -70,7 +69,11 @@ const MIN_WORDS = 4;
  * digits and punctuation get practised) a random group that favours
  * consonant–vowel combinations. Both favour the newest and weakest characters.
  */
-export function pickItem(state: ModeState, mode: Mode, { lang, words = [], rand = Math.random, previous }: PickOptions) {
+export function pickItem(
+  state: ModeState,
+  mode: Mode,
+  { lang, words = [], rand = Math.random, previous }: PickOptions,
+) {
   const chars = activeChars(state.level, lang);
   const newest = chars[chars.length - 1];
   const weight: Record<string, number> = {};
@@ -80,7 +83,7 @@ export function pickItem(state: ModeState, mode: Mode, { lang, words = [], rand 
   }
   const len = groupLength(mode, state.level);
 
-  const weighted = <T,>(items: T[], w: (item: T) => number) => {
+  const weighted = <T>(items: T[], w: (item: T) => number) => {
     const weights = items.map(w);
     let r = rand() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < items.length; i++) {
@@ -147,11 +150,7 @@ export function applyAnswer(
   let level = state.level;
   let window = [...state.window, correct].slice(-WINDOW);
   let leveledUp = false;
-  if (
-    window.length >= WINDOW &&
-    accuracy(window) >= LEVEL_UP_ACCURACY &&
-    level < maxLevel(lang)
-  ) {
+  if (window.length >= WINDOW && accuracy(window) >= LEVEL_UP_ACCURACY && level < maxLevel(lang)) {
     level++;
     window = [];
     leveledUp = true;

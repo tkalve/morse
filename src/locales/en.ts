@@ -1,19 +1,19 @@
 export const en = {
-  title: "Morse trainer",
   intro:
     "Starts with two characters and adds one each time you reach 90% accuracy. Audio speeds up as you improve.",
   language: "Language",
   modes: {
-    decode: { title: "Morse → Letters", blurb: "See dots and dashes, pick the character" },
-    encode: { title: "Letters → Morse", blurb: "See a character, tap out its code" },
-    listen: { title: "Transcribe audio", blurb: "Listen and write down what you hear" },
+    decode: { title: "Decode", blurb: "See dots and dashes, pick the character" },
+    encode: { title: "Encode", blurb: "See a character, tap out its code" },
+    listen: { title: "Transcribe", blurb: "Listen and write down what you hear" },
   },
   level: "Level {{level}}/{{max}}",
   wpm: "{{wpm}} WPM",
   recent: "{{percent}}% recent",
   progressTitle: "Progress & reference",
   back: "Back",
-  legend: "The border colour shows your accuracy, from red to green. Greyed letters are not unlocked yet.",
+  legend:
+    "The border colour shows your accuracy, from red to green. Greyed letters are not unlocked yet.",
   new: "new",
   reset: "Reset progress",
   resetConfirm: "Reset all progress?",
@@ -26,7 +26,6 @@ export const en = {
   check: "Check",
   dit: "dit",
   dah: "dah",
-  nextLetter: "next letter",
   listen: "Listen",
   listenHint: "Tap to listen, hold to toggle auto listen",
   backspace: "Backspace",

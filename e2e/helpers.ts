@@ -6,15 +6,18 @@ const REVERSE = reverse("en");
 export { MORSE };
 
 export const key = (page: Page, c: string) =>
-  page.locator(".keys").getByRole("button", { name: c, exact: true });
+  page.getByTestId("keypad").getByRole("button", { name: c, exact: true });
+
+/** The Morse pattern shown as the current decode item; its label is the answer. */
+export const stimulus = (page: Page) => page.getByTestId("stimulus").locator("[data-pattern]");
 
 /** Answer the current decode item, correctly or not. */
 export async function answerDecode(page: Page, correct = true) {
-  const target = (await page.locator(".pattern.large").getAttribute("aria-label"))!;
+  const target = (await stimulus(page).getAttribute("aria-label"))!;
   if (correct) {
     for (const c of target) await key(page, c).click();
   } else {
-    const keys = await page.locator(".keys .key").allTextContents();
+    const keys = await page.getByTestId("keypad-letters").getByRole("button").allTextContents();
     const wrong = keys.find((k) => k !== target[0] && k !== "⌫")!;
     for (const _ of target) await key(page, wrong).click();
   }
@@ -25,7 +28,7 @@ export async function answerDecode(page: Page, correct = true) {
 export async function recordAudio(page: Page) {
   await page.addInitScript(() => {
     const plays: number[][] = [];
-    (window as any).__plays = plays;
+    (window as any).recordedPlays = plays;
     const create = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function () {
       plays.push([]);
@@ -41,8 +44,8 @@ export async function recordAudio(page: Page) {
 
 /** Wait for playback number `n` (0-based) and decode its scheduled tones back to text. */
 export async function heard(page: Page, n: number, charWpm = 18) {
-  await page.waitForFunction((n) => (window as any).__plays.length > n, n);
-  const times: number[] = await page.evaluate((n) => (window as any).__plays[n], n);
+  await page.waitForFunction((index) => (window as any).recordedPlays.length > index, n);
+  const times: number[] = await page.evaluate((index) => (window as any).recordedPlays[index], n);
   const unit = 1.2 / charWpm;
   let text = "";
   let pattern = "";

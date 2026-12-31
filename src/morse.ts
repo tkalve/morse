@@ -1,13 +1,46 @@
 export type Lang = "en" | "nb" | "sv";
 
 const BASE: Record<string, string> = {
-  A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.",
-  H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.",
-  O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-",
-  V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..",
-  "0": "-----", "1": ".----", "2": "..---", "3": "...--", "4": "....-",
-  "5": ".....", "6": "-....", "7": "--...", "8": "---..", "9": "----.",
-  ".": ".-.-.-", ",": "--..--", "?": "..--..", "/": "-..-.",
+  A: ".-",
+  B: "-...",
+  C: "-.-.",
+  D: "-..",
+  E: ".",
+  F: "..-.",
+  G: "--.",
+  H: "....",
+  I: "..",
+  J: ".---",
+  K: "-.-",
+  L: ".-..",
+  M: "--",
+  N: "-.",
+  O: "---",
+  P: ".--.",
+  Q: "--.-",
+  R: ".-.",
+  S: "...",
+  T: "-",
+  U: "..-",
+  V: "...-",
+  W: ".--",
+  X: "-..-",
+  Y: "-.--",
+  Z: "--..",
+  "0": "-----",
+  "1": ".----",
+  "2": "..---",
+  "3": "...--",
+  "4": "....-",
+  "5": ".....",
+  "6": "-....",
+  "7": "--...",
+  "8": "---..",
+  "9": "----.",
+  ".": ".-.-.-",
+  ",": "--..--",
+  "?": "..--..",
+  "/": "-..-.",
 };
 
 /** National letters, listed in the order they are introduced. */
@@ -34,7 +67,9 @@ const ALPHABET: Record<Lang, string> = {
 
 function build(lang: Lang) {
   const order = [...KOCH];
-  Object.keys(NATIONAL[lang]).forEach((c, i) => order.splice(order.indexOf(NATIONAL_AFTER[i]) + 1, 0, c));
+  Object.keys(NATIONAL[lang]).forEach((c, i) =>
+    order.splice(order.indexOf(NATIONAL_AFTER[i]) + 1, 0, c),
+  );
   const reverse = Object.fromEntries(order.map((c) => [MORSE[c], c]));
   return {
     order,
@@ -53,10 +88,12 @@ const LANGUAGES: Record<Lang, ReturnType<typeof build>> = {
 
 /** The order in which characters are unlocked. */
 export const charOrder = (lang: Lang) => LANGUAGES[lang].order;
+
 /** Every character of the language in dictionary order, for reference tables. */
 export const alphabetical = (lang: Lang) => LANGUAGES[lang].alphabetical;
 export const isVowel = (c: string, lang: Lang) => LANGUAGES[lang].vowels.has(c);
 export const isLetter = (c: string, lang: Lang) => LANGUAGES[lang].letters.has(c);
+
 /** Code → character. Depends on the language: .-.- is Æ in Norwegian but Ä in Swedish. */
 export const reverse = (lang: Lang) => LANGUAGES[lang].reverse;
 

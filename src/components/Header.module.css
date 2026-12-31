@@ -1,0 +1,17 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+
+  .home {
+    display: flex;
+  }
+  h1 {
+    font-family: var(--font-family);
+    font-size: 1.5rem;
+  }
+}
+
+.children {
+  margin-left: auto;
+}
